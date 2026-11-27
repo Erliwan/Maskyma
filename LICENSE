@@ -1,0 +1,86 @@
+MASKYMA PROPRIETARY SOURCE-AVAILABLE LICENSE
+Version 1.0 — 27 November 2026
+
+Copyright © 2026 Erliwan. All rights reserved.
+
+1. SCOPE
+This license applies to the original Maskyma software and materials published
+by Erliwan in this repository, including the Maskyma Foundry VTT module,
+the Maskyma Stream Deck plugin, and the Maskyma OBS Studio plugin, except
+where a file or component is expressly governed by another license.
+
+Maskyma is proprietary, source-available software. Making source code
+available does not make it open-source software.
+
+2. PERMITTED USE
+Subject to this license, you may:
+(a) download, install, and use official Maskyma releases for personal or
+    professional purposes, subject to any separately stated terms applicable
+    to particular paid features or services;
+(b) view and study source code that Erliwan has publicly made available;
+(c) modify that source code and build modified copies solely for your own
+    private, internal use; and
+(d) make copies reasonably necessary for those permitted activities.
+
+These permissions are non-exclusive, non-transferable, and revocable for
+material breach of this license, to the extent permitted by applicable law.
+
+3. RESTRICTIONS
+Without prior written permission from Erliwan, you may not:
+(a) redistribute, sell, sublicense, or make available to third parties
+    Maskyma or modified versions of Maskyma, whether as source code or
+    compiled packages, except through mechanisms expressly permitted by
+    this license or mandatory law;
+(b) publish or distribute derivative versions, unofficial releases,
+    repackaged builds, or mirrors of Maskyma;
+(c) represent an unofficial version as an official Erliwan release;
+(d) remove or misrepresent copyright, attribution, or license notices; or
+(e) use the Maskyma name, logo, or other distinctive branding to imply
+    endorsement or official status without permission.
+
+Private modifications may not be published or shared as downloadable
+packages without permission.
+
+4. GITHUB PLATFORM FUNCTIONALITY
+Nothing in this license is intended to override the rights or technical
+functions granted by GitHub's applicable Terms of Service, including
+platform-enabled viewing and forking. Such functionality does not itself
+grant a general license to redistribute Maskyma outside the rights
+otherwise provided here.
+
+5. THIRD-PARTY COMPONENTS
+Third-party libraries, assets, dependencies, and other materials retain
+their own applicable licenses and notices. This license grants no rights
+in third-party materials beyond those available under their respective
+terms. In the event of a conflict, the applicable third-party license
+governs that component.
+
+6. OWNERSHIP
+Erliwan retains all rights, title, and interest in the original Maskyma
+software and materials, except for rights expressly granted under this
+license and rights belonging to third parties. No trademark rights are
+granted by this license.
+
+7. NO WARRANTY
+TO THE EXTENT PERMITTED BY APPLICABLE LAW, MASKYMA IS PROVIDED "AS IS",
+WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT.
+
+8. LIMITATION OF LIABILITY
+TO THE EXTENT PERMITTED BY APPLICABLE LAW, ERLIWAN SHALL NOT BE LIABLE FOR
+INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES ARISING
+FROM USE OF MASKYMA. NOTHING IN THIS LICENSE EXCLUDES LIABILITY THAT
+CANNOT LAWFULLY BE EXCLUDED.
+
+9. MANDATORY RIGHTS
+Nothing in this license limits rights that cannot legally be waived or
+restricted, including applicable statutory rights relating to software.
+
+10. PERMISSIONS AND CONTACT
+Requests for redistribution, publication of derivative works, commercial
+licensing, or other exceptions may be directed to Erliwan through the
+official Maskyma project channels when available. A community Discord
+may be announced in the future; no Discord contact channel is currently
+designated by this license.
+
+END OF LICENSE
