@@ -304,7 +304,7 @@
 }
 
 /* v2.2.3 — barre de raccourcis d'avatars, 10 pages × 10 slots */
-#rp-shortcuts {
+:is(#rp-shortcuts,#rp-expression-shortcuts) {
   position: fixed;
   left: 50%;
   bottom: 62px;
@@ -320,12 +320,12 @@
   transform: translateX(-50%);
   pointer-events: auto;
 }
-#rp-shortcuts.rp-shortcuts-horizontal { flex-direction: row; }
-#rp-shortcuts.rp-shortcuts-vertical { flex-direction: column; }
-#rp-shortcuts .rp-shortcut-slots { display: flex; gap: var(--rp-shortcut-gap, 3px); }
-#rp-shortcuts.rp-shortcuts-horizontal .rp-shortcut-slots { flex-direction: row; }
-#rp-shortcuts.rp-shortcuts-vertical .rp-shortcut-slots { flex-direction: column; }
-#rp-shortcuts .rp-shortcut-slot {
+:is(#rp-shortcuts,#rp-expression-shortcuts).rp-shortcuts-horizontal { flex-direction: row; }
+:is(#rp-shortcuts,#rp-expression-shortcuts).rp-shortcuts-vertical { flex-direction: column; }
+:is(#rp-shortcuts,#rp-expression-shortcuts) .rp-shortcut-slots { display: flex; gap: var(--rp-shortcut-gap, 3px); }
+:is(#rp-shortcuts,#rp-expression-shortcuts).rp-shortcuts-horizontal .rp-shortcut-slots { flex-direction: row; }
+:is(#rp-shortcuts,#rp-expression-shortcuts).rp-shortcuts-vertical .rp-shortcut-slots { flex-direction: column; }
+:is(#rp-shortcuts,#rp-expression-shortcuts) .rp-shortcut-slot {
   position: relative;
   width: var(--rp-shortcut-size, 58px);
   height: var(--rp-shortcut-size, 58px);
@@ -339,13 +339,13 @@
   color: #ddd;
   cursor: pointer;
 }
-#rp-shortcuts .rp-shortcut-slot:hover { border-color: #aaa; }
-#rp-shortcuts .rp-shortcut-slot.active {
+:is(#rp-shortcuts,#rp-expression-shortcuts) .rp-shortcut-slot:hover { border-color: #aaa; }
+:is(#rp-shortcuts,#rp-expression-shortcuts) .rp-shortcut-slot.active {
   border-color: #75e29a;
   box-shadow: inset 0 0 0 1px #75e29a, 0 0 8px rgba(117,226,154,.35);
 }
-#rp-shortcuts .rp-shortcut-slot.empty { opacity: .55; }
-#rp-shortcuts .rp-shortcut-slot img {
+:is(#rp-shortcuts,#rp-expression-shortcuts) .rp-shortcut-slot.empty { opacity: .55; }
+:is(#rp-shortcuts,#rp-expression-shortcuts) .rp-shortcut-slot img {
   display: block;
   width: 100%;
   height: 100%;
@@ -353,7 +353,7 @@
   object-position: center;
   pointer-events: none;
 }
-#rp-shortcuts .rp-shortcut-number {
+:is(#rp-shortcuts,#rp-expression-shortcuts) .rp-shortcut-number {
   position: absolute;
   top: 2px;
   left: 4px;
@@ -368,7 +368,7 @@
   text-align: center;
   pointer-events: none;
 }
-#rp-shortcuts .rp-shortcut-name {
+:is(#rp-shortcuts,#rp-expression-shortcuts) .rp-shortcut-name {
   position: absolute;
   left: 2px;
   right: 2px;
@@ -384,18 +384,18 @@
   white-space: nowrap;
   pointer-events: none;
 }
-#rp-shortcuts .rp-shortcut-empty-icon { opacity: .45; font-size: 16px; }
-#rp-shortcuts .rp-shortcut-pages {
+:is(#rp-shortcuts,#rp-expression-shortcuts) .rp-shortcut-empty-icon { opacity: .45; font-size: 16px; }
+:is(#rp-shortcuts,#rp-expression-shortcuts) .rp-shortcut-pages {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 2px;
   flex: 0 0 auto;
 }
-#rp-shortcuts.rp-shortcuts-horizontal .rp-shortcut-pages { flex-direction: column; margin-left: 2px; }
-#rp-shortcuts.rp-shortcuts-vertical .rp-shortcut-pages { flex-direction: row; margin-top: 2px; }
-#rp-shortcuts .rp-shortcut-pages button,
-#rp-shortcuts .rp-shortcuts-drag {
+:is(#rp-shortcuts,#rp-expression-shortcuts).rp-shortcuts-horizontal .rp-shortcut-pages { flex-direction: column; margin-left: 2px; }
+:is(#rp-shortcuts,#rp-expression-shortcuts).rp-shortcuts-vertical .rp-shortcut-pages { flex-direction: row; margin-top: 2px; }
+:is(#rp-shortcuts,#rp-expression-shortcuts) .rp-shortcut-pages button,
+:is(#rp-shortcuts,#rp-expression-shortcuts) .rp-shortcuts-drag {
   width: 24px;
   height: 24px;
   min-width: 24px;
@@ -407,24 +407,24 @@
   color: #ddd;
   cursor: pointer;
 }
-#rp-shortcuts .rp-shortcut-pages span {
+:is(#rp-shortcuts,#rp-expression-shortcuts) .rp-shortcut-pages span {
   min-width: 22px;
   color: #fff;
   font: 700 12px Signika, sans-serif;
   text-align: center;
 }
-#rp-shortcuts .rp-shortcuts-drag { display: none; cursor: grab; opacity: .72; }
-#rp-shortcuts.rp-placement-mode .rp-shortcuts-drag { display: inline-flex; align-items: center; justify-content: center; }
-#rp-shortcuts.rp-shortcuts-horizontal .rp-shortcuts-drag { margin-right: 1px; }
-#rp-shortcuts.rp-shortcuts-vertical .rp-shortcuts-drag { margin-bottom: 1px; }
-#rp-shortcuts .rp-shortcut-slot.dragging { opacity: .45; }
+:is(#rp-shortcuts,#rp-expression-shortcuts) .rp-shortcuts-drag { display: none; cursor: grab; opacity: .72; }
+:is(#rp-shortcuts,#rp-expression-shortcuts).rp-placement-mode .rp-shortcuts-drag { display: inline-flex; align-items: center; justify-content: center; }
+:is(#rp-shortcuts,#rp-expression-shortcuts).rp-shortcuts-horizontal .rp-shortcuts-drag { margin-right: 1px; }
+:is(#rp-shortcuts,#rp-expression-shortcuts).rp-shortcuts-vertical .rp-shortcuts-drag { margin-bottom: 1px; }
+:is(#rp-shortcuts,#rp-expression-shortcuts) .rp-shortcut-slot.dragging { opacity: .45; }
 
 /* Les cartes de la bibliothèque sont des sources de drag & drop vers la barre. */
 #rp-profiles-menu .rp-library-card[draggable="true"] { cursor: grab; }
 #rp-profiles-menu .rp-library-card.dragging { cursor: grabbing; }
 
 @media (max-width: 900px) {
-  #rp-shortcuts .rp-shortcut-slot { width: 50px; height: 50px; min-width: 50px; min-height: 50px; }
+  :is(#rp-shortcuts,#rp-expression-shortcuts) .rp-shortcut-slot { width: 50px; height: 50px; min-width: 50px; min-height: 50px; }
 }
 
 
@@ -727,14 +727,6 @@
   right: 10px;
   z-index: 10;
 }
-/* Dans la bibliothèque scrollable, la croix reste visible au coin supérieur droit. */
-#rp-profiles-menu > .rp-window-close {
-  position: sticky;
-  top: 0;
-  float: right;
-  margin: -2px -2px -32px 8px;
-}
-
 /* Maskyma v1.0.0 — redimensionnement manuel des fenêtres */
 #rp-config > .rp-resize-handle,
 #rp-profiles-menu > .rp-resize-handle {
@@ -811,11 +803,18 @@
   align-items: center;
   justify-content: center;
 }
-.rp-maskyma-wordmark {
+.rp-maskyma-logo {
   display: block;
-  width: 100%;
-  height: auto;
+  width: 150px;
+  max-width: 100%;
+  height: 100px;
   object-fit: contain;
+}
+.rp-maskyma-name {
+  color: #ebc785;
+  font: bold 28px Georgia, serif;
+  letter-spacing: .12em;
+  margin: 4px 0 8px;
 }
 .rp-maskyma-version-row {
   width: 58%;
@@ -905,7 +904,7 @@
   --rp-halo: #50beff;
 }
 #rp-gm-detached .rp-card { width: var(--rp-gm-size, 190px); height: var(--rp-gm-size, 190px); }
-#rp-gm-detached.rp-placement-mode { pointer-events: auto; padding-top: 34px; padding-bottom: 38px; }
+#rp-gm-detached.rp-placement-mode { pointer-events: auto; }
 #rp-gm-detached .rp-gm-drag {
   position: absolute;
   top: 0;
@@ -917,9 +916,7 @@
 }
 #rp-gm-detached .rp-gm-attach {
   position: absolute;
-  left: 50%;
-  bottom: 0;
-  transform: translateX(-50%);
+  width: max-content;
   min-height: 30px;
   padding: 4px 9px;
   border-radius: 7px;
@@ -980,9 +977,12 @@
 @keyframes rp-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(var(--rp-float-y,-6px)); } }
 @keyframes rp-glow-pulse { 0%,100% { opacity: var(--rp-glow-pulse-low,.27); } 50% { opacity: var(--rp-halo-opacity,.60); } }
 @keyframes rp-shake {
-  0%,100% { transform: translateX(0) scale(1.08); }
-  25% { transform: translateX(calc(-1 * var(--rp-shake-x,4px))) scale(1.08); }
-  75% { transform: translateX(var(--rp-shake-x,4px)) scale(1.08); }
+  0%,100% { transform: translate(0,0) rotate(0deg) scale(1.08); }
+  12% { transform: translate(calc(-1 * var(--rp-shake-x,4px)), calc(.35 * var(--rp-shake-x,4px))) rotate(-1.5deg) scale(1.08); }
+  29% { transform: translate(calc(.7 * var(--rp-shake-x,4px)), calc(-.6 * var(--rp-shake-x,4px))) rotate(1.2deg) scale(1.08); }
+  47% { transform: translate(calc(-.4 * var(--rp-shake-x,4px)), calc(-.25 * var(--rp-shake-x,4px))) rotate(-.8deg) scale(1.08); }
+  66% { transform: translate(var(--rp-shake-x,4px), calc(.45 * var(--rp-shake-x,4px))) rotate(1.6deg) scale(1.08); }
+  84% { transform: translate(calc(-.6 * var(--rp-shake-x,4px)), calc(.15 * var(--rp-shake-x,4px))) rotate(-1deg) scale(1.08); }
 }
 @keyframes rp-pop {
   0% { transform: translateY(0) scale(var(--rp-pop-min,.91)); }
@@ -1000,7 +1000,14 @@
 /* Preserve no-zoom mode for the new speech animations. */
 #rp-hud.rp-no-zoom.rp-shake .rp-card.rp-speaking .rp-image-speaking,
 #rp-gm-detached.rp-no-zoom.rp-shake .rp-card.rp-speaking .rp-image-speaking { animation-name: rp-shake-nozoom; }
-@keyframes rp-shake-nozoom { 0%,100% { transform:translateX(0) scale(1); } 25% { transform:translateX(calc(-1 * var(--rp-shake-x,4px))) scale(1); } 75% { transform:translateX(var(--rp-shake-x,4px)) scale(1); } }
+@keyframes rp-shake-nozoom {
+  0%,100% { transform:translate(0,0) rotate(0deg) scale(1); }
+  12% { transform:translate(calc(-1 * var(--rp-shake-x,4px)),calc(.35 * var(--rp-shake-x,4px))) rotate(-1.5deg) scale(1); }
+  29% { transform:translate(calc(.7 * var(--rp-shake-x,4px)),calc(-.6 * var(--rp-shake-x,4px))) rotate(1.2deg) scale(1); }
+  47% { transform:translate(calc(-.4 * var(--rp-shake-x,4px)),calc(-.25 * var(--rp-shake-x,4px))) rotate(-.8deg) scale(1); }
+  66% { transform:translate(var(--rp-shake-x,4px),calc(.45 * var(--rp-shake-x,4px))) rotate(1.6deg) scale(1); }
+  84% { transform:translate(calc(-.6 * var(--rp-shake-x,4px)),calc(.15 * var(--rp-shake-x,4px))) rotate(-1deg) scale(1); }
+}
 
 @media (max-width: 1050px) { #rp-config .rp-animation-control { grid-template-columns:1fr; } }
 
@@ -1118,3 +1125,725 @@
   #rp-config .rp-config-column-profiles { min-height: 420px; }
   #rp-config .rp-tab-scroll { height: auto; overflow: visible; }
 }
+
+
+/* Editor-only sandbox; effects are layered to compose without changing the live HUD. */
+#rp-config .rp-animation-test-button { border-color: #ad802c; touch-action: none; user-select: none; }
+#rp-config .rp-animation-test-button.rp-testing { background: #77551c; color: #fff; }
+#rp-config .rp-preview-animation-button { flex: 0 0 auto; min-width: 32px; min-height: 32px; border: 1px solid rgba(180,143,74,.55); border-radius: 5px; color: #d9bd86; background: #252126; cursor: pointer; }
+#rp-config .rp-preview-animation-button[aria-pressed="true"] { background: #76541c; color: white; }
+#rp-config .rp-animation-preview { width: min(100%, 300px); margin: 8px 0; padding: 10px; border: 1px solid #80622d; border-radius: 8px; background: #171619; }
+#rp-config .rp-animation-preview[hidden] { display: none !important; }
+#rp-config .rp-animation-preview-stage { height: 180px; display: grid; place-items: center; overflow: hidden; }
+#rp-config .rp-animation-preview-layers { width: 135px; height: 150px; transform-origin: center bottom; }
+#rp-config .rp-animation-preview-layer { width: 100%; height: 100%; transform-origin: center bottom; }
+#rp-config .rp-animation-preview-image { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+#rp-config .rp-animation-preview-caption { display: block; text-align: center; font-size: 11px; color: #d7c6a7; margin-top: 5px; }
+#rp-config .rp-preview-transition.rp-preview-enter { animation: rp-preview-enter .45s ease-out both; }
+@keyframes rp-preview-enter { from { opacity: 0; transform: scale(.87) translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes rp-preview-zoom { from { transform: scale(1); } to { transform: scale(var(--rp-preview-scale,1.1)); } }
+@keyframes rp-preview-bounce { from { transform: translateY(0); } to { transform: translateY(calc(-1 * var(--rp-preview-offset,8px))); } }
+@keyframes rp-preview-shake {
+  0%,100% { transform:translate(0,0) rotate(0deg); }
+  12% { transform:translate(calc(-1 * var(--rp-preview-offset,8px)),calc(.35 * var(--rp-preview-offset,8px))) rotate(-1.5deg); }
+  29% { transform:translate(calc(.7 * var(--rp-preview-offset,8px)),calc(-.6 * var(--rp-preview-offset,8px))) rotate(1.2deg); }
+  47% { transform:translate(calc(-.4 * var(--rp-preview-offset,8px)),calc(-.25 * var(--rp-preview-offset,8px))) rotate(-.8deg); }
+  66% { transform:translate(var(--rp-preview-offset,8px),calc(.45 * var(--rp-preview-offset,8px))) rotate(1.6deg); }
+  84% { transform:translate(calc(-.6 * var(--rp-preview-offset,8px)),calc(.15 * var(--rp-preview-offset,8px))) rotate(-1deg); }
+}
+@keyframes rp-preview-pop { from { transform: scale(1); } to { transform: scale(var(--rp-preview-scale,1.1)); } }
+@keyframes rp-preview-tilt { from { transform: rotate(calc(-1 * var(--rp-preview-angle,6deg))); } to { transform: rotate(var(--rp-preview-angle,6deg)); } }
+@keyframes rp-preview-slide { from { transform: translateX(calc(-1 * var(--rp-preview-offset,8px))); } to { transform: translateX(var(--rp-preview-offset,8px)); } }
+@keyframes rp-preview-breathing { from { transform: scale(1); } to { transform: scale(var(--rp-preview-scale,1.1)); } }
+@keyframes rp-preview-float { from { transform: translateY(0); } to { transform: translateY(calc(-1 * var(--rp-preview-offset,8px))); } }
+@keyframes rp-preview-glowPulse { from { filter: drop-shadow(0 0 0 transparent); } to { filter: drop-shadow(0 0 var(--rp-preview-glow,8px) var(--rp-preview-glow-color,#50beff)); } }
+@media (prefers-reduced-motion: reduce) {
+  #rp-config .rp-animation-preview-layer, #rp-config .rp-preview-transition.rp-preview-enter { animation: none !important; }
+}
+
+/* Three compact sub-tabs within the profile editor. */
+#rp-config .rp-editor-tabs { display:flex; gap:5px; margin:8px 0 12px; }
+#rp-config .rp-editor-tabs button { flex:1; padding:8px 5px; border-radius:6px; border:1px solid rgba(180,143,74,.4); background:#252126; color:#d5c9b5; cursor:pointer; }
+#rp-config .rp-editor-tabs button.active { background:#6b512e; border-color:#b68a45; color:white; }
+#rp-config .rp-editor-tab-panel[hidden] { display:none !important; }
+#rp-config .rp-profile-actions { margin-top:12px; }
+.rp-animation-preview.rp-preview-floating { position:fixed; z-index:100000; box-shadow:0 12px 32px rgba(0,0,0,.55); pointer-events:none; }
+.rp-animation-preview.rp-preview-floating[hidden] { display:none !important; }
+.rp-animation-preview.rp-preview-test-mode { width:300px; }
+
+/* Floating preview lives under document.body, not inside #rp-config.
+   Fixed modest portrait size, no user-facing size control. */
+.rp-animation-preview.rp-preview-floating { box-sizing:border-box; width:260px; max-width:calc(100vw - 16px); padding:8px; background:#171619; border:1px solid #80622d; border-radius:8px; }
+.rp-animation-preview.rp-preview-floating .rp-animation-preview-stage { width:100%; height:215px; display:grid; place-items:center; overflow:hidden; }
+.rp-animation-preview.rp-preview-floating .rp-animation-preview-layers { width:165px; height:190px; }
+.rp-animation-preview.rp-preview-floating .rp-animation-preview-layer { width:100%; height:100%; transform-origin:center bottom; }
+.rp-animation-preview.rp-preview-floating .rp-animation-preview-image { display:block; width:100%; height:100%; object-fit:contain; object-position:center bottom; }
+.rp-animation-preview.rp-preview-floating .rp-animation-preview-caption { display:block; margin-top:5px; font-size:11px; color:#d7c6a7; text-align:center; }
+.rp-animation-preview.rp-preview-floating .rp-preview-transition.rp-preview-enter { animation:rp-preview-enter .45s ease-out both; }
+@media (prefers-reduced-motion:reduce) { .rp-animation-preview.rp-preview-floating .rp-animation-preview-layer { animation:none !important; } }
+
+/* Compact transition row: same alignment as the other animation rows. */
+#rp-config .rp-transition-control { grid-template-columns:minmax(105px,1fr) 1.25fr 1.25fr; }
+#rp-config .rp-transition-control .rp-preview-animation-button { width:100%; min-height:28px; }
+#rp-config .rp-transition-control .rp-transition-description { min-width:0; }
+/* Every preview uses the same fixed size and the middle-right of the viewport. */
+.rp-animation-preview.rp-preview-floating { left:auto !important; right:16px !important; top:50% !important; transform:translateY(-50%); }
+
+/* Live numeric intensity readout for each animation slider. */
+#rp-config .rp-animation-intensity { display:flex; align-items:center; gap:7px; min-width:0; }
+#rp-config .rp-animation-intensity input[type="range"] { flex:1; min-width:0; }
+#rp-config .rp-animation-intensity-value { flex:0 0 42px; text-align:right; font-variant-numeric:tabular-nums; color:#e3bd77; font-size:12px; }
+
+/* Unified dark-fantasy profile editor: no changes to stored profile values. */
+#rp-config .rp-profile-editor { --rp-editor-halo-rgb: 152,93,205; }
+#rp-config .rp-editor-tab-panel[data-editor-tab-panel="profile"] { display:flex; flex-direction:column; gap:12px; }
+#rp-config .rp-editor-tab-panel[data-editor-tab-panel="profile"][hidden] { display:none !important; }
+#rp-config .rp-editor-tab-panel[data-editor-tab-panel="profile"] > .rp-form-grid { display:block; }
+#rp-config .rp-editor-themed-card { position:relative; box-sizing:border-box; padding:12px 14px; border:1px solid rgba(154,110,62,.55); border-radius:9px; background:linear-gradient(115deg,rgba(120,77,35,.09),rgba(14,12,17,.96) 45%,rgba(70,37,82,.11)); overflow:hidden; }
+#rp-config .rp-editor-themed-card::before { content:""; pointer-events:none; position:absolute; inset:0 0 auto; height:28px; background:radial-gradient(ellipse at 55% 0%,rgba(172,110,209,.16),transparent 65%); }
+#rp-config .rp-editor-themed-card > h4 { position:relative; display:flex; align-items:center; gap:8px; margin:0 0 12px; padding:0 0 8px; font-size:14px; font-weight:700; border-bottom:1px solid rgba(177,130,74,.25); color:#ead5b5; }
+#rp-config .rp-editor-themed-card > h4 i { color:#d8aa66; }
+#rp-config .rp-editor-identity { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 14px; }
+#rp-config .rp-editor-identity > h4 { grid-column:1/-1; }
+#rp-config .rp-editor-identity > label { min-width:0; }
+#rp-config .rp-editor-images { border-color:rgba(139,85,166,.55); }
+#rp-config .rp-editor-images > label { display:block; margin-bottom:9px; }
+#rp-config .rp-editor-images > label:last-child { margin-bottom:0; }
+#rp-config .rp-editor-options { border-color:rgba(139,85,166,.55); }
+#rp-config .rp-editor-options .rp-profile-meta { margin-bottom:6px; }
+#rp-config .rp-editor-tab-panel[data-editor-tab-panel="animations"] .rp-profile-animation-section { border:1px solid rgba(139,85,166,.45); border-radius:9px; padding:12px; background:linear-gradient(130deg,rgba(80,47,97,.1),rgba(16,14,19,.9)); }
+#rp-config .rp-editor-tab-panel[data-editor-tab-panel="animations"] .rp-animation-control { border:1px solid rgba(133,98,69,.18); border-radius:8px; margin:5px 0; }
+#rp-config .rp-editor-tab-panel[data-editor-tab-panel="halo"] .rp-profile-animation-section { position:relative; isolation:isolate; border:1px solid rgba(var(--rp-editor-halo-rgb),.38); border-radius:10px; padding:14px; background:radial-gradient(ellipse at 70% 18%,rgba(var(--rp-editor-halo-rgb),.17),transparent 57%),linear-gradient(145deg,rgba(var(--rp-editor-halo-rgb),.06),#151217 65%); }
+#rp-config .rp-editor-tab-panel[data-editor-tab-panel="halo"] .rp-profile-animation-section::before { content:""; position:absolute; inset:0; pointer-events:none; z-index:-1; opacity:.55; background:radial-gradient(ellipse at 28% 65%,rgba(var(--rp-editor-halo-rgb),.14),transparent 55%); filter:blur(12px); }
+#rp-config .rp-halo-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:5px 0 14px; padding:9px 12px; border:1px solid rgba(var(--rp-editor-halo-rgb),.3); border-radius:8px; }
+#rp-config .rp-halo-heading .rp-preview-animation-button { width:auto; min-width:110px; padding:7px 14px; display:inline-flex; align-items:center; justify-content:center; gap:8px; }
+#rp-config .rp-profile-actions { border-top:1px solid rgba(186,135,77,.3); padding-top:12px; }
+@media (max-width:760px) { #rp-config .rp-editor-identity { grid-template-columns:1fr; } }
+
+/* Maskyma — Crimson Veil: scoped configuration theme (preview branch only).
+   Purely decorative: no changes to persistence, HUD, OBS or Stream Deck. */
+#rp-config {
+  --rp-veil-red:#9e3048; --rp-veil-red-muted:#602335;
+  --rp-veil-gold:#c69a5a; --rp-veil-ink:#100e13;
+  --rp-veil-line:rgba(184,111,85,.43);
+  border:1px solid rgba(198,154,90,.62);
+  border-radius:13px;
+  color:#eee6e0;
+  background:
+    radial-gradient(ellipse at 17% 1%,rgba(99,21,48,.24),transparent 36%),
+    radial-gradient(ellipse at 87% 6%,rgba(79,26,53,.19),transparent 42%),
+    linear-gradient(145deg,#171118 0%,#0e0c12 54%,#160e16 100%);
+  box-shadow:0 16px 48px rgba(0,0,0,.75),inset 0 0 0 1px rgba(185,128,79,.12);
+  isolation:isolate;
+}
+#rp-config::before {
+  content:""; position:absolute; top:0; left:0; right:0; height:150px;
+  pointer-events:none; z-index:0; opacity:.78;
+  background:
+    radial-gradient(ellipse 37% 23% at 18% 35%,rgba(146,29,62,.28),transparent 95%),
+    radial-gradient(ellipse 36% 21% at 78% 44%,rgba(153,33,63,.24),transparent 95%),
+    linear-gradient(162deg,transparent 19%,rgba(137,34,64,.075) 25%,transparent 31%,transparent 61%,rgba(153,34,65,.07) 67%,transparent 74%);
+  filter:blur(13px);
+}
+#rp-config > * { position:relative; z-index:1; }
+#rp-config .rp-config-header {
+  min-height:115px; justify-content:center; position:relative;
+  border-bottom:1px solid rgba(195,145,87,.33);
+  background:
+    radial-gradient(ellipse 30% 15% at 20% 65%,rgba(157,34,65,.22),transparent),
+    radial-gradient(ellipse 30% 15% at 80% 65%,rgba(157,34,65,.22),transparent);
+}
+#rp-config .rp-config-header button[data-action="close"],
+#rp-config .rp-config-header .rp-close { position:absolute; right:3px; top:3px; }
+#rp-config .rp-config-tabs {
+  border:1px solid rgba(198,154,90,.5);
+  background:linear-gradient(180deg,rgba(37,20,29,.92),rgba(13,11,17,.96));
+  box-shadow:0 0 16px rgba(91,24,42,.16);
+}
+#rp-config .rp-config-tabs button {
+  color:#e4d4ca;
+  border-radius:7px;
+  transition:background .15s ease,border-color .15s ease;
+}
+#rp-config .rp-config-tabs button.active {
+  border:1px solid #c69a5a;
+  background:linear-gradient(180deg,#78532f,#503421);
+  color:#fff5e5;
+  box-shadow:inset 0 1px 0 rgba(255,227,164,.2),0 0 12px rgba(189,117,49,.17);
+}
+#rp-config .rp-config-tabs button:hover:not(.active) { background:rgba(124,44,65,.19); }
+#rp-config .rp-config-column,
+#rp-config .rp-section {
+  border-color:var(--rp-veil-line);
+  background:linear-gradient(135deg,rgba(36,22,31,.76),rgba(15,13,19,.84));
+}
+#rp-config .rp-config-column { border-radius:10px; }
+#rp-config .rp-column-title {
+  border-bottom-color:rgba(193,119,93,.35);
+  color:#f3e2d6;
+}
+#rp-config .rp-column-title h3 { color:#f3e2d6; }
+#rp-config .rp-editor-tabs button {
+  background:linear-gradient(180deg,#2c1d28,#1e1720);
+  border-color:rgba(161,74,87,.48);
+  color:#dfc9bf;
+}
+#rp-config .rp-editor-tabs button.active {
+  background:linear-gradient(180deg,#78532f,#4d3323);
+  border-color:#c99a57;
+  color:#fff3e4;
+  box-shadow:0 0 10px rgba(194,128,64,.18);
+}
+#rp-config .rp-editor-themed-card,
+#rp-config .rp-category-section.rp-editor-themed-card,
+#rp-config .rp-editor-options.rp-editor-themed-card {
+  border:1px solid rgba(148,62,78,.62);
+  background:
+    radial-gradient(ellipse at 68% 0%,rgba(111,30,59,.16),transparent 60%),
+    linear-gradient(125deg,rgba(40,22,32,.88),rgba(17,14,21,.96) 68%);
+  box-shadow:inset 0 1px 0 rgba(207,136,108,.08);
+}
+#rp-config .rp-editor-themed-card::before {
+  height:36px;
+  background:
+    radial-gradient(ellipse 47% 30% at 30% 0%,rgba(150,39,73,.2),transparent),
+    radial-gradient(ellipse 38% 30% at 75% 10%,rgba(150,39,73,.14),transparent);
+  filter:blur(7px);
+}
+#rp-config .rp-editor-themed-card > h4 {
+  color:#e8d5c8; border-bottom-color:rgba(161,74,87,.4);
+}
+#rp-config .rp-editor-themed-card > h4 i { color:#c99c65; }
+#rp-config .rp-profile-editor { border-color:rgba(170,101,79,.42); background:rgba(12,11,16,.32); }
+#rp-config .rp-profile-list-scroll button,
+#rp-config .rp-profile-list button {
+  border-color:rgba(147,83,81,.47);
+  background:linear-gradient(155deg,rgba(45,25,35,.82),rgba(19,16,22,.92));
+}
+#rp-config .rp-profile-list-scroll button:hover,
+#rp-config .rp-profile-list button:hover { border-color:#c69a5a; background:rgba(83,39,52,.43); }
+#rp-config input[type="text"],
+#rp-config input[type="number"],
+#rp-config select,
+#rp-config textarea {
+  border-color:rgba(172,130,105,.5);
+  background:#100e13; color:#f0e6df;
+}
+#rp-config input:focus-visible,
+#rp-config select:focus-visible,
+#rp-config textarea:focus-visible,
+#rp-config button:focus-visible { outline:2px solid #c69a5a; outline-offset:1px; }
+#rp-config .rp-editor-tab-panel[data-editor-tab-panel="animations"] .rp-profile-animation-section {
+  border-color:rgba(156,63,82,.5);
+  background:linear-gradient(125deg,rgba(65,27,47,.27),rgba(15,12,19,.96));
+}
+#rp-config .rp-editor-tab-panel[data-editor-tab-panel="animations"] .rp-animation-control {
+  border-color:rgba(160,89,82,.27);
+  background:rgba(24,18,25,.74);
+}
+#rp-config .rp-preview-animation-button { border-color:rgba(198,154,90,.63); background:#251b24; color:#e7c992; }
+#rp-config .rp-preview-animation-button[aria-pressed="true"] { background:#72512f; }
+#rp-config .rp-halo-heading { background:rgba(26,18,27,.68); }
+#rp-config .rp-profile-actions {
+  border-top:1px solid rgba(198,154,90,.37);
+  background:linear-gradient(90deg,rgba(70,25,43,.13),rgba(15,12,19,.72));
+}
+#rp-config .rp-profile-actions button { border-color:rgba(198,154,90,.55); }
+#rp-config .rp-animation-test-button { background:linear-gradient(180deg,#65442b,#3d291d); }
+#rp-config .rp-animation-test-button:hover { background:linear-gradient(180deg,#886039,#523621); }
+#rp-config .rp-tab-scroll::-webkit-scrollbar-thumb,
+#rp-config .rp-profile-list-scroll::-webkit-scrollbar-thumb { background:#7d3049; border-radius:9px; }
+@media (prefers-reduced-motion:reduce) {
+  #rp-config .rp-config-tabs button { transition:none; }
+}
+
+/* Crimson Veil — full-bleed library portraits and legible animation headings.
+   Existing image URLs, click targets and profile data are unchanged. */
+#rp-config .rp-config-column-profiles .rp-profile-list-scroll {
+  gap:10px;
+}
+#rp-config .rp-config-column-profiles .rp-profile-list-scroll button {
+  position:relative;
+  display:block;
+  min-width:0;
+  height:116px;
+  min-height:116px;
+  padding:0;
+  border:1px solid rgba(164,78,91,.62);
+  border-radius:9px;
+  overflow:hidden;
+  background:radial-gradient(ellipse at 50% 28%,rgba(99,45,68,.34),#171018 83%);
+  isolation:isolate;
+  transition:border-color .15s ease,box-shadow .15s ease;
+}
+#rp-config .rp-config-column-profiles .rp-profile-list-scroll button::after {
+  content:"";
+  position:absolute;
+  inset:36% 0 0;
+  z-index:1;
+  pointer-events:none;
+  background:linear-gradient(180deg,transparent 0%,rgba(10,7,13,.38) 37%,rgba(8,6,11,.94) 100%);
+}
+#rp-config .rp-config-column-profiles .rp-profile-list-scroll button img {
+  display:block;
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  max-width:none;
+  object-fit:cover;
+  object-position:center 32%;
+  margin:0;
+  padding:0;
+}
+#rp-config .rp-config-column-profiles .rp-profile-list-scroll button span {
+  position:absolute;
+  z-index:2;
+  bottom:0;
+  left:0;
+  right:0;
+  width:auto;
+  margin:0;
+  padding:9px 5px 8px;
+  color:#fff1e8;
+  font-size:15px;
+  line-height:1.12;
+  font-weight:750;
+  text-align:center;
+  white-space:normal;
+  overflow:hidden;
+  overflow-wrap:anywhere;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  text-shadow:0 1px 3px #080609,0 0 9px rgba(0,0,0,.7);
+}
+#rp-config .rp-config-column-profiles .rp-profile-list-scroll button .fa-book-open {
+  z-index:3;
+  top:6px;
+  right:7px;
+  font-size:14px;
+  color:#f3c16a;
+  text-shadow:0 1px 3px #000;
+}
+#rp-config .rp-config-column-profiles .rp-profile-list-scroll button:hover,
+#rp-config .rp-config-column-profiles .rp-profile-list-scroll button:focus-visible {
+  border-color:#e4ad61;
+  box-shadow:0 0 0 1px rgba(224,162,78,.6),0 0 12px rgba(181,92,58,.22);
+}
+#rp-config .rp-editor-tab-panel[data-editor-tab-panel="animations"] .rp-profile-animation-section > h4 {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin:12px 0 10px;
+  padding:11px 13px;
+  border:1px solid rgba(188,96,95,.58);
+  border-radius:8px;
+  background:radial-gradient(ellipse at 72% 0%,rgba(155,34,70,.21),transparent 66%),linear-gradient(90deg,rgba(62,23,41,.75),rgba(17,12,20,.92));
+  color:#f1e1d3;
+  font-size:17px;
+  line-height:1.25;
+  font-weight:800;
+  letter-spacing:.025em;
+  text-transform:uppercase;
+  text-shadow:0 1px 2px #0b0810;
+}
+#rp-config .rp-editor-tab-panel[data-editor-tab-panel="animations"] .rp-profile-animation-section > h4:first-child { margin-top:0; }
+#rp-config .rp-editor-tab-panel[data-editor-tab-panel="animations"] .rp-profile-animation-section > h4::before {
+  content:"";
+  width:4px;
+  align-self:stretch;
+  flex:0 0 4px;
+  border-radius:4px;
+  background:linear-gradient(#e2ae68,#9e3048);
+}
+@media(max-width:760px) {
+  #rp-config .rp-config-column-profiles .rp-profile-list-scroll button { height:98px; min-height:98px; }
+  #rp-config .rp-config-column-profiles .rp-profile-list-scroll button span { font-size:13px; }
+  #rp-config .rp-editor-tab-panel[data-editor-tab-panel="animations"] .rp-profile-animation-section > h4 { font-size:15px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  #rp-config .rp-config-column-profiles .rp-profile-list-scroll button { transition:none; }
+}
+
+/* Crimson Veil: portrait-framing modal and readable section headings */
+#rp-config .rp-editor-themed-card > h4 {font-size:19px;line-height:1.4;font-weight:800;letter-spacing:.015em}
+#rp-config .rp-editor-themed-card > h4 i {font-size:19px}
+#rp-config .rp-profile-list-scroll button img {will-change:transform}
+#rp-config .rp-framing-entry {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid rgba(185,105,90,.28)}
+#rp-config .rp-framing-entry span {font-size:12px;color:#c9b3b4}
+#rp-config .rp-framing-open {border:1px solid #aa7950;border-radius:8px;background:linear-gradient(#503020,#27141a);color:#f5e2c5;padding:9px 14px;font-weight:700;cursor:pointer}
+.rp-framing-overlay {position:fixed;inset:0;z-index:100000;background:rgba(8,4,9,.8);display:flex;align-items:center;justify-content:center;padding:18px}
+.rp-framing-dialog {width:min(840px,96vw);max-height:95vh;overflow:auto;border:1px solid #c28b43;border-radius:13px;color:#f7e9dc;background:radial-gradient(ellipse at 30% 5%,#35131f,#110b12 70%);box-shadow:0 20px 70px #000,0 0 24px #6d152944}
+.rp-framing-dialog header,.rp-framing-dialog footer {display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid #8c3d48}
+.rp-framing-dialog header h3 {margin:0;font-size:23px;color:#f3d6b0}
+.rp-framing-dialog button {border:1px solid #ac7b45;border-radius:7px;background:#29161c;color:#f6dfc4;padding:9px 15px;cursor:pointer}
+.rp-framing-dialog button:hover {background:#623026}
+.rp-framing-dialog footer {justify-content:flex-end;gap:12px;border-bottom:0;border-top:1px solid #8c3d48}
+.rp-framing-dialog [data-framing-apply] {background:#84531e;color:white;font-weight:700}
+.rp-framing-content {display:grid;grid-template-columns:1.15fr 1fr;gap:20px;padding:20px}
+.rp-framing-stage {position:relative;overflow:hidden;width:100%;aspect-ratio:1/1;background:#0c0b10;border:1px solid #bb7e43;border-radius:9px;touch-action:none;cursor:grab}
+.rp-framing-stage:active {cursor:grabbing}
+.rp-framing-stage img,.rp-framing-result img {width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.rp-framing-guides {position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 33.2%,#e9b86455 33.4%,transparent 33.6%,transparent 66.5%,#e9b86455 66.7%,transparent 66.9%),linear-gradient(0deg,transparent 33.2%,#e9b86455 33.4%,transparent 33.6%,transparent 66.5%,#e9b86455 66.7%,transparent 66.9%)}
+.rp-framing-source p {text-align:center;color:#c8b0a7;font-size:13px}
+.rp-framing-controls {display:flex;flex-direction:column;align-items:stretch;gap:20px;padding:12px;border:1px solid #713342;border-radius:9px;background:#180d16}
+.rp-framing-controls h4 {font-size:18px;margin:0;color:#e8c596}
+.rp-framing-result {width:min(240px,100%);height:150px;position:relative;overflow:hidden;align-self:center;border:1px solid #b37c39;border-radius:9px;background:#100b12}
+.rp-framing-result span {position:absolute;bottom:0;left:0;right:0;text-align:center;background:linear-gradient(transparent,#0a060bdf);padding:18px 4px 7px;font-weight:700}
+.rp-framing-controls label {font-weight:700}
+.rp-framing-controls input[type=range] {display:block;width:100%;margin-top:14px;accent-color:#e5a02f}
+.rp-framing-controls output {color:#e5b86e}
+@media(max-width:650px){.rp-framing-content{grid-template-columns:1fr}.rp-framing-stage{max-height:35vh;aspect-ratio:4/3}.rp-framing-dialog header h3{font-size:18px}}
+
+/* Crimson Veil — editor scroll repair (grid tracks with a bounded scroll region).
+   The previous flex variant trapped the profile content below the viewport. */
+#rp-config .rp-config-column-profile > .rp-column-title,
+#rp-config .rp-config-column-profile > .rp-column-title h3 {
+  justify-content:center;
+  text-align:center;
+}
+#rp-config .rp-config-column-profile .rp-profile-editor {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr) auto;
+  height:calc(100% - 36px);
+  min-height:0;
+  overflow:hidden;
+  box-sizing:border-box;
+  padding:0 5px;
+}
+#rp-config .rp-config-column-profile .rp-profile-editor > input[type="hidden"] {display:none}
+#rp-config .rp-config-column-profile .rp-profile-editor > .rp-editor-tabs {
+  grid-row:1;
+  position:relative;
+  z-index:3;
+  margin:0;
+  padding:9px 0 11px;
+  background:linear-gradient(180deg,#21131e,#1a121b);
+  border-bottom:1px solid rgba(198,154,90,.26);
+}
+#rp-config .rp-config-column-profile .rp-profile-editor > .rp-editor-tab-panel:not([hidden]) {
+  grid-row:2;
+  display:block;
+  min-width:0;
+  min-height:0;
+  max-height:100%;
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  padding:10px 5px 20px;
+  scrollbar-color:#7d3049 transparent;
+}
+#rp-config .rp-config-column-profile .rp-profile-editor > .rp-editor-tab-panel[data-editor-tab-panel="profile"]:not([hidden]) {
+  display:flex;
+  flex-direction:column;
+  /* The active panel must shrink to its grid track to remain scrollable. */
+  flex-shrink:1;
+}
+#rp-config .rp-config-column-profile .rp-profile-editor > .rp-profile-actions {
+  grid-row:3;
+  position:relative;
+  z-index:3;
+  bottom:auto;
+  margin:0;
+  padding:9px 5px;
+  background:linear-gradient(90deg,#21131e,#17111a);
+  border-top:1px solid rgba(198,154,90,.37);
+}
+@media (max-width:980px) {
+  #rp-config .rp-config-column-profile .rp-profile-editor {
+    height:min(720px,calc(100vh - 235px));
+    min-height:320px;
+  }
+}
+
+
+/* Crimson Veil — aperçus compacts des liens d'images de profil */
+#rp-config .rp-editor-images .rp-image-url-row {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  width:100%;
+  min-width:0;
+  margin-top:5px;
+}
+#rp-config .rp-editor-images .rp-image-url-row > input {
+  flex:1 1 auto;
+  min-width:0;
+  width:0;
+  margin:0;
+}
+#rp-config .rp-editor-images .rp-image-url-thumb {
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 54px;
+  width:54px;
+  height:54px;
+  overflow:hidden;
+  border:1px solid rgba(195,139,77,.75);
+  border-radius:7px;
+  background:linear-gradient(140deg,#2c1723,#100c13);
+  color:#cba46d;
+}
+#rp-config .rp-editor-images .rp-image-url-thumb img {
+  position:absolute;
+  inset:0;
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:contain;
+}
+#rp-config .rp-editor-images .rp-image-url-thumb img[hidden] { display:none; }
+#rp-config .rp-editor-images .rp-image-url-thumb i { opacity:.65; }
+#rp-config .rp-editor-images .rp-image-url-thumb:has(img:not([hidden])) i { display:none; }
+@media(max-width:650px) {
+  #rp-config .rp-editor-images .rp-image-url-thumb { flex-basis:44px; width:44px; height:44px; }
+}
+
+
+/* Scroll correction: only the active tab content scrolls.
+   Keep the tabs and bottom actions outside the scroll container. */
+#rp-config .rp-config-column-profile .rp-profile-editor {
+  grid-template-rows: min-content minmax(0, 1fr) min-content;
+  min-height: 0;
+}
+#rp-config .rp-config-column-profile .rp-profile-editor > .rp-editor-tab-panel:not([hidden]),
+#rp-config .rp-config-column-profile .rp-profile-editor > .rp-editor-tab-panel[data-editor-tab-panel="profile"]:not([hidden]) {
+  min-height: 0 !important;
+  height: auto;
+  max-height: none;
+  overflow-y: auto !important;
+  overflow-x: hidden;
+  flex-shrink: 1;
+  overscroll-behavior-y: contain;
+}
+
+/* Crimson Veil — separate animation amplitude and speed. */
+#rp-config .rp-editor-tab-panel[data-editor-tab-panel="animations"] .rp-animation-control-dual {
+  display:grid; grid-template-columns:minmax(110px,.75fr) minmax(230px,2.3fr) minmax(72px,.45fr);
+  gap:12px; align-items:center; padding:12px 14px;
+}
+#rp-config .rp-animation-control-dual .rp-animation-dual-settings { display:grid; gap:9px; min-width:0; }
+#rp-config .rp-animation-control-dual .rp-animation-dual-settings > label {
+  display:grid; grid-template-columns:75px minmax(60px,1fr) 58px;
+  gap:10px; align-items:center; min-width:0; font-size:12px; font-weight:600;
+}
+#rp-config .rp-animation-control-dual .rp-animation-dual-settings input[type="range"] { width:100%; min-width:0; }
+#rp-config .rp-animation-control-dual .rp-animation-intensity-value { text-align:right; font-size:12px; font-weight:700; }
+#rp-config .rp-animation-control-dual .rp-preview-animation-button { width:100%; min-height:42px; }
+@media (max-width:900px) {
+  #rp-config .rp-editor-tab-panel[data-editor-tab-panel="animations"] .rp-animation-control-dual { grid-template-columns:1fr auto; }
+  #rp-config .rp-animation-control-dual .rp-animation-dual-settings { grid-column:1 / -1; grid-row:2; }
+}
+
+/* Crimson Veil: restore scrolling with a bounded flex scrollport.
+   Profile cards must remain in block flow, never a shrinking flex column. */
+#rp-config .rp-config-profiles-layout > .rp-config-column-profile {display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#rp-config .rp-config-column-profile > .rp-column-title {flex:0 0 auto}
+#rp-config .rp-config-column-profile > .rp-profile-editor {display:flex !important;flex-direction:column;flex:1 1 0;height:auto !important;min-height:0 !important;max-height:100%;overflow:hidden !important}
+#rp-config .rp-config-column-profile .rp-profile-editor > .rp-editor-tabs {flex:0 0 auto}
+#rp-config .rp-config-column-profile .rp-profile-editor > .rp-editor-tab-panel:not([hidden]),
+#rp-config .rp-config-column-profile .rp-profile-editor > .rp-editor-tab-panel[data-editor-tab-panel="profile"]:not([hidden]) {display:block !important;flex:1 1 0 !important;height:0 !important;min-height:0 !important;max-height:none !important;overflow-y:auto !important;overflow-x:hidden !important;overscroll-behavior-y:contain;scrollbar-width:thin}
+#rp-config .rp-config-column-profile .rp-profile-editor > .rp-profile-actions {flex:0 0 auto}
+
+/* Glow Pulse color selector, independent from the halo color. */
+#rp-config .rp-glow-pulse-color-settings {display:grid;gap:9px;padding:13px 16px;margin:4px 0 12px;border:1px solid rgba(150,75,90,.48);border-radius:10px;background:linear-gradient(125deg,rgba(55,22,37,.6),rgba(22,14,24,.75));}
+#rp-config .rp-glow-pulse-color-title {font-weight:700;color:#e5c7a3;}
+#rp-config .rp-glow-pulse-color-settings .rp-color-row {display:flex;align-items:center;gap:10px;}
+#rp-config .rp-glow-pulse-color-settings input[type="color"] {flex:0 0 58px;height:39px;cursor:pointer;}
+#rp-config .rp-glow-pulse-color-settings input[type="text"] {flex:1;min-width:0;}
+#rp-hud.rp-glow-pulse .rp-card .rp-glow,#rp-gm-detached.rp-glow-pulse .rp-card .rp-glow {background:radial-gradient(circle,color-mix(in srgb,var(--rp-glow-pulse-color,#50beff) var(--rp-halo-mix,60%),transparent),transparent 68%);}
+
+/* Crimson Veil — chiffres de version sur une même ligne de base. */
+#rp-config .rp-maskyma-version-text,
+#rp-library .rp-maskyma-version-text {
+  display:inline-block;
+  line-height:1;
+  vertical-align:baseline;
+  font-variant-numeric:lining-nums tabular-nums;
+  font-feature-settings:"lnum" 1, "tnum" 1;
+  font-kerning:normal;
+  transform:none;
+}
+
+/* Unified framing: library tiles use the same saved libraryFraming as "Mes profils".
+   The image fills the tile while labels and metadata stay readable. */
+#rp-profiles-menu .rp-library-card {
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
+  min-height: 162px;
+}
+#rp-profiles-menu .rp-library-activate {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 132px !important;
+  min-height: 132px !important;
+  padding: 0;
+  border-radius: 6px;
+  isolation: isolate;
+}
+#rp-profiles-menu .rp-library-activate img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  /* object-position, scale and transform-origin are provided by libraryFramingStyle. */
+}
+#rp-profiles-menu .rp-library-activate span {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  margin: 0;
+  padding: 18px 5px 6px;
+  box-sizing: border-box;
+  background: linear-gradient(transparent, rgba(0,0,0,.85));
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  text-align: center;
+  text-shadow: 0 1px 3px #000;
+}
+#rp-profiles-menu .rp-library-meta { flex: 0 0 auto; }
+
+/* Local GM-only token-follow switch, beside either the rail or detached portrait. */
+
+#rp-narrator-control > .rp-token-auto-button {
+  position: relative; z-index: 1;
+  width: 92px; min-height: 64px; margin: 0; padding: 8px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  pointer-events: auto; cursor: pointer; border: 2px solid #a28b98; border-radius: 12px;
+  background: #251d29; color: #fff; font: bold 14px/1.2 sans-serif;
+  box-shadow: 0 3px 12px #0009;
+}
+#rp-narrator-control > .rp-token-auto-button i { font-size: 24px; }
+#rp-narrator-control > .rp-token-auto-button[aria-pressed="true"] { background: #194c39; border-color: #83e3b5; }
+#rp-narrator-control > .rp-token-auto-button:hover { filter: brightness(1.2); }
+#rp-narrator-control > .rp-token-auto-button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+#rp-narrator-control { position: fixed; z-index: 100; width: 92px; pointer-events: auto; }
+#rp-narrator-control .rp-narrator-drag { display: block; width: 100%; height: 26px; margin: 0 0 4px; padding: 2px; cursor: grab; touch-action: none; color: #fff; background: #332735; border: 1px solid #a28b98; border-radius: 6px; }
+#rp-narrator-control.rp-dragging .rp-narrator-drag { cursor: grabbing; }
+
+/* Four equal navigation tabs and compact HUD cards. */
+#rp-config .rp-config-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); width: 100%; box-sizing: border-box; }
+#rp-config .rp-config-tabs > button { width: 100%; min-width: 0; }
+#rp-config [data-config-tab-panel="hud"] .rp-card-grid { align-items: start; grid-template-columns: repeat(2,minmax(0,1fr)); }
+#rp-config [data-config-tab-panel="hud"] .rp-hud-settings { grid-column: auto; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+#rp-config [data-config-tab-panel="hud"] .rp-hud-settings > h3,
+#rp-config [data-config-tab-panel="hud"] .rp-hud-settings > .rp-form-grid { grid-column: 1 / -1; }
+#rp-config [data-config-tab-panel="hud"] .rp-form-grid-3 { grid-template-columns: repeat(3,minmax(0,1fr)); }
+#rp-config [data-config-tab-panel="hud"] .rp-compact-card { min-height: 0; height: auto; padding: 14px; }
+#rp-config [data-config-tab-panel="hud"] .rp-compact-card > h3 { margin: 0 0 12px; }
+#rp-config [data-config-tab-panel="hud"] .rp-compact-card > p { margin: 10px 0; }
+#rp-config [data-config-tab-panel="hud"] .rp-compact-card > label { display: block; margin-bottom: 10px; }
+#rp-config [data-config-tab-panel="hud"] select { width: 100%; max-width: 34rem; }
+#rp-config [data-config-tab-panel="hud"] .rp-compact-card > h4 { clear: both; margin: 18px 0 10px; font: inherit; font-weight: 700; }
+#rp-config [data-avatar-exclusion-list] { display: grid; gap: 6px; max-height: 300px; overflow-y: auto; padding-right: 5px; }
+#rp-config .rp-exclusion-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px; border-radius: 6px; background: #ffffff08; }
+#rp-config .rp-exclusion-row > span { min-width: 0; overflow-wrap: anywhere; }
+#rp-config .rp-exclusion-row > button { flex: 0 0 auto; width: auto; margin: 0; }
+#rp-config [data-avatar-exclusion-add] { display: block; width: auto; margin: 8px 0 0; }
+#rp-config .rp-temporary-template-note { display: none; }
+#rp-config .rp-temporary-template .rp-temporary-template-note { display: block; padding: 12px; border: 1px solid #a48956; border-radius: 8px; }
+#rp-config .rp-temporary-template [data-editor-tab="profile"],
+#rp-config .rp-temporary-template [data-editor-tab-panel="profile"] { display: none !important; }
+@media(max-width:900px) {
+  #rp-config [data-config-tab-panel="hud"] .rp-card-grid { grid-template-columns: 1fr; }
+}
+
+#rp-config .rp-editor-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+#rp-config .rp-expression-panel { padding:12px; }
+#rp-config .rp-expression-create { display:flex; gap:8px; margin:14px 0; }
+#rp-config .rp-expression-create input { flex:1; min-width:0; }
+#rp-config .rp-expression-create button { width:auto; }
+#rp-config .rp-expression-list { display:grid; gap:8px; }
+#rp-config .rp-expression-row { display:flex; gap:12px; align-items:center; padding:8px; background:#ffffff08; border-radius:8px; }
+#rp-config .rp-expression-row img { width:52px; height:60px; object-fit:contain; }
+#rp-config .rp-expression-row span { flex:1; }
+#rp-config .rp-expression-row button { width:auto; }
+
+#rp-config .rp-profile-editor:has([data-editor-tab-panel="expressions"]:not([hidden])) > .rp-profile-actions { display:none; }
+
+/* Independent HUD columns avoid holes beneath short cards. */
+#rp-config .rp-hud-stack {display:flex;flex-direction:column;gap:12px;min-width:0;}
+#rp-config .rp-hud-stack > .rp-section {margin:0;}
+#rp-config .rp-card-grid .rp-section {border:1px solid var(--mt-line,rgba(195,145,87,.33));border-radius:9px;}
+
+/* Size the controls against the resizable editor rather than the game viewport. */
+#rp-config .rp-config-profile-browser {container:profile-browser / inline-size}
+#rp-config .rp-config-profile-toolbar {grid-template-columns:minmax(0,1fr) minmax(14em,1fr)}
+#rp-config .rp-config-profile-toolbar > * {min-width:0;width:100%;box-sizing:border-box}
+@container profile-browser (max-width:23em) {
+  #rp-config .rp-config-profile-toolbar {grid-template-columns:minmax(0,1fr)}
+}
+#rp-config .rp-editor-tab-panel:is([data-editor-tab-panel="profile"],[data-editor-tab-panel="halo"]) {container:profile-fields / inline-size}
+#rp-config .rp-profile-media {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0;
+}
+#rp-config .rp-profile-media > .rp-editor-themed-card,
+#rp-config .rp-halo-layout > .rp-editor-themed-card {min-width:0;margin:0}
+#rp-config .rp-profile-media :is(input,select) {min-width:0}
+#rp-config .rp-editor-options select[name="favoriteSlot"] {display:block;width:100%;max-width:15em}
+#rp-config .rp-halo-layout {
+  display:grid;grid-template-columns:minmax(12em,0.65fr) minmax(0,1fr) minmax(0,1fr);
+  gap:12px;max-width:64em;margin:12px 0;
+}
+#rp-config .rp-halo-layout .rp-halo-heading {display:block;padding:12px 14px}
+#rp-config .rp-halo-layout .rp-color-row {grid-template-columns:52px minmax(0,120px)}
+#rp-config .rp-halo-layout .rp-color-row input {width:100%;min-width:0;box-sizing:border-box;margin:0}
+#rp-config .rp-halo-layout .rp-color-favorites-wrap {margin:12px 0 0}
+#rp-config .rp-halo-layout button.rp-color-favorite {flex:0 0 24px;height:24px;min-height:24px;box-sizing:border-box}
+#rp-config .rp-halo-layout .rp-range-grid {display:grid;gap:12px;max-width:22em}
+#rp-config .rp-halo-layout .rp-range-grid input {display:block;width:100%;margin:5px 0 0}
+@container profile-fields (max-width:52em) {
+  #rp-config .rp-profile-media {grid-template-columns:minmax(0,1fr)}
+  #rp-config .rp-halo-layout {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #rp-config .rp-halo-layout .rp-halo-heading {grid-column:1/-1;display:flex;justify-content:flex-start;flex-wrap:wrap}
+  #rp-config .rp-halo-layout .rp-halo-heading h4 {display:none}
+}
+@container profile-fields (max-width:35em) {
+  #rp-config :is(.rp-halo-layout,.rp-editor-identity,.rp-profile-meta,.rp-category-picker,.rp-category-create) {grid-template-columns:minmax(0,1fr)}
+  #rp-config .rp-profile-media button {justify-self:start}
+}
+
+@container profile-fields (min-width:52.01em) {
+  #rp-config .rp-editor-options .rp-profile-meta {column-gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #rp-config .rp-profile-meta label:has(select[name="favoriteSlot"]) {padding-left:15px}
+}
+
+/* Share three desktop tracks. Keep the two independent stacks on small screens. */
+@media (min-width:901px) {
+  #rp-config [data-config-tab-panel="hud"] .rp-card-grid:has([data-avatar-exclusion-list]) {
+    align-items:stretch;grid-template-rows:repeat(3,auto);
+  }
+  #rp-config .rp-hud-stack:has([data-avatar-exclusion-list]),
+  #rp-config .rp-hud-stack:has(+ .rp-hud-stack [data-avatar-exclusion-list]) {
+    display:grid;grid-row:1/4;grid-template-rows:subgrid;
+  }
+  #rp-config .rp-hud-stack > .rp-section:has([data-avatar-exclusion-list]) {
+    grid-row:2/4;display:flex;flex-direction:column;align-items:flex-start;
+  }
+  #rp-config .rp-hud-stack [data-avatar-exclusion-list] {
+    flex:1 0 5em;max-height:none;min-height:0;width:100%;align-content:start;box-sizing:border-box;
+  }
+  #rp-config .rp-hud-stack .rp-section:has([data-avatar-exclusion-list]) > label {width:100%}
+}
+
+:is(#rp-hud,#rp-controls,#rp-shortcuts,#rp-expression-shortcuts,#rp-gm-detached,#rp-narrator-control)
+  > :is(.rp-drag-handle,.rp-narrator-drag,.rp-gm-attach) {
+  position:absolute; margin:0 !important; right:auto; bottom:auto; z-index:32;
+  touch-action:none; pointer-events:auto; box-sizing:border-box;
+}
+#rp-hud .rp-hud-drag {opacity:.9}
+#rp-gm-detached .rp-gm-drag {cursor:grab}
+:is(#rp-hud,#rp-controls,#rp-shortcuts,#rp-expression-shortcuts) {width:max-content}

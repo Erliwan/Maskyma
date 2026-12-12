@@ -2,7 +2,7 @@
   "id": "reactive-portraits",
   "title": "Maskyma",
   "description": "Maskyma unified — reactive synchronized voice portraits, profiles, HUD, OBS and Stream Deck integrations for Foundry VTT v14.",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "authors": [
     {
       "name": "Maskyma"
@@ -13,11 +13,20 @@
     "verified": "14.365"
   },
   "esmodules": [
-    "scripts/maskyma.mjs"
+    "scripts/maskyma.mjs",
+    "scripts/maskyma-melody.mjs",
+    "scripts/maskyma-ambient-lab.mjs",
+    "scripts/maskyma-background-menu.mjs",
+    "scripts/maskyma-hud-ambient.mjs"
   ],
   "styles": [
     "styles/maskyma.css",
-    "styles/maskyma-stream.css"
+    "styles/maskyma-stream.css",
+    "styles/maskyma-themes.css",
+    "styles/maskyma-melody.css",
+    "styles/maskyma-ambient-lab.css",
+    "styles/maskyma-background-menu.css",
+    "styles/maskyma-hud-ambient.css"
   ],
   "socket": true,
   "languages": [

@@ -1,0 +1,11 @@
+
+/* Local preview laboratory for thirteen experimental ambient effects. */
+.rp-ambient-lab{margin:12px 0;padding:12px;border:1px solid rgba(157,153,180,.35);border-radius:10px}
+.rp-ambient-lab h4{margin:0 0 8px}
+.rp-ambient-lab label{display:flex;flex-direction:column;gap:5px}
+.rp-ambient-lab select{max-width:100%}
+.rp-ambient-canvas{display:block;width:min(100%,540px);height:auto;aspect-ratio:9/5;margin:10px auto;border-radius:9px;border:1px solid rgba(177,165,200,.4)}
+.rp-ambient-controls{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rp-ambient-speech{margin:12px 0 6px;touch-action:none}
+.rp-ambient-speech.active{filter:brightness(1.35)}
+.rp-ambient-lab small{display:block;opacity:.75}

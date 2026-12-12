@@ -1,0 +1,3 @@
+- Discord — Simple Icons 13.21.0, https://github.com/simple-icons/simple-icons/blob/13.21.0/icons/discord.svg
+- Tipeee — icône « tip » vectorisée à partir du visuel fourni.
+- Illustrations créées pour Maskyma.

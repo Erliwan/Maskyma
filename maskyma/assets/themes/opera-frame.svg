@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="160" height="160" fill="none">
+ <defs>
+  <linearGradient id="gold" x2=".28" y2="1">
+   <stop stop-color="#ffedb9"/><stop offset=".33" stop-color="#da9e43"/>
+   <stop offset=".55" stop-color="#ffe29a"/><stop offset="1" stop-color="#926026"/>
+  </linearGradient>
+  <g id="scroll" stroke-linecap="round" stroke-linejoin="round">
+   <path d="M5 5Q29 19 70 4M14 9C20 24 42 21 38 14C36 10 30 14 34 16M24 13Q44 8 56 18" stroke-width="1.25"/>
+   <path d="M25 14Q41 23 48 15Q42 18 25 14M50 10L57 6L63 7L57 10Z" fill="url(#gold)" stroke-width=".55"/>
+   <path d="M10 6Q23 19 29 9Q32 5 38 7C30 3 28 16 10 6Z" fill="url(#gold)" stroke-width=".45"/>
+   <path d="M18 17C28 25 40 22 48 16" stroke-width=".65"/>
+  </g>
+  <g id="corner" stroke="url(#gold)">
+   <use xlink:href="#scroll"/><use xlink:href="#scroll" transform="matrix(0 1 1 0 0 0)"/>
+   <path d="M5 5L23 22M13 13C12 23 23 24 27 16M13 13C23 12 24 23 16 27"/>
+   <path d="M1 4L4 1 7 4 4 7ZM17 17L24 20 27 27 20 24Z" fill="url(#gold)" stroke-width=".7"/>
+  </g>
+ </defs>
+ <use xlink:href="#corner"/><use xlink:href="#corner" transform="rotate(90 80 80)"/><use xlink:href="#corner" transform="rotate(180 80 80)"/><use xlink:href="#corner" transform="rotate(270 80 80)"/>
+</svg>

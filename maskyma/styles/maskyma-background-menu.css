@@ -1,0 +1,161 @@
+.rp-background-animation-menu{margin:12px 0;padding:12px;border:1px solid rgba(150,120,155,.4);border-radius:9px}
+.rp-background-animation-menu [hidden]{display:none!important}
+.rp-background-animation-menu h4{margin:0 0 4px}
+.rp-background-hint{font-size:.85em;opacity:.8;margin:0 0 10px}
+.rp-background-list{display:grid;gap:7px;margin:0 0 10px}
+.rp-background-row{display:flex;align-items:center;gap:10px;min-width:0;padding:7px 9px;border:1px solid rgba(175,146,180,.38);border-radius:7px;background:rgba(20,15,27,.22)}
+.rp-background-row.is-selected{border-color:var(--mt-highlight,#b77ea4)}
+.rp-background-rank{flex:0 0 26px;display:grid;place-items:center;min-height:26px;border:1px solid rgba(175,146,180,.5);border-radius:5px;font-size:.85em}
+.rp-background-name{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}
+.rp-background-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.rp-background-actions button{min-width:32px;padding:5px 8px;cursor:pointer}
+.rp-background-actions button:disabled{opacity:.35;cursor:not-allowed}
+.rp-background-add{display:block;width:100%;padding:11px;border:1px dashed rgba(175,146,180,.7);border-radius:7px;background:transparent;cursor:pointer}
+.rp-background-picker{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:10px 0;padding:10px;border:1px solid rgba(175,146,180,.3);border-radius:7px}
+.rp-background-picker label{display:flex;flex:1;min-width:180px;flex-direction:column;gap:4px}
+.rp-background-picker select{width:100%}
+.rp-background-editor{margin-top:12px;padding:10px;border:1px solid rgba(175,146,180,.4);border-radius:7px}
+.rp-background-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.rp-background-preview>.rp-melody-demo,.rp-background-preview>.rp-ambient-lab{margin:0}
+.rp-background-preview .rp-ambient-lab>label:first-of-type{display:none}
+.rp-background-animation-menu>small{display:block;margin-top:8px;opacity:.72}
+@media(max-width:680px){.rp-background-row{flex-wrap:wrap}.rp-background-actions{width:100%}}
+
+/* Keep the add-button label centered regardless of Foundry theme styles. */
+.rp-background-animation-menu button.rp-background-add{display:flex;align-items:center;justify-content:center;text-align:center;gap:6px;line-height:1.35;min-height:42px;box-sizing:border-box;}
+
+.rp-background-composite{display:block;width:min(100%,540px);height:auto;aspect-ratio:9/5;margin:10px auto;border-radius:8px;border:1px solid rgba(178,151,184,.35)}
+.rp-background-layer-controls{display:flex;flex-wrap:wrap;gap:12px;padding:10px 0}
+.rp-background-layer-controls label{display:flex;align-items:center;gap:8px}
+.rp-background-toggle{display:flex;align-items:center}
+
+.rp-background-storage{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:12px 0}
+.rp-background-storage-status{opacity:.8}
+
+.rp-background-layer-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 0}
+.rp-background-layer-controls>label{display:flex;align-items:center;gap:6px}
+.rp-background-melody-colors{display:flex;flex-wrap:wrap;gap:9px;border:1px solid rgba(150,150,150,.25);border-radius:6px;padding:8px}
+.rp-background-melody-colors[hidden]{display:none}
+.rp-background-melody-colors legend{padding:0 5px}
+.rp-background-melody-colors label{white-space:nowrap}
+
+.rp-background-layer-controls input[type="number"]{width:72px;max-width:100%;box-sizing:border-box;}
+
+.rp-background-preview-stage{position:relative;width:min(100%,540px);aspect-ratio:9/5;margin:10px auto;overflow:hidden;border:1px solid rgba(178,151,184,.35);border-radius:8px;background:#10182a}.rp-background-preview-stage .rp-background-composite{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;border-radius:0}.rp-background-profile-image{position:absolute;z-index:1;left:50%;bottom:0;transform:translateX(-50%);height:95%;max-width:90%;object-fit:contain;pointer-events:none}.rp-background-preview-front{position:absolute;inset:0;z-index:2;width:100%;height:100%;pointer-events:none}.rp-background-plane{margin:12px 0;padding:10px;border:1px solid rgba(175,146,180,.35);border-radius:8px}.rp-background-plane h5{font-size:15px;margin:0 0 10px}.rp-background-plane .rp-background-add{width:100%}
+
+/* The legacy melody preview must not expose a second, unsaved set of controls. */
+.rp-background-preview .rp-melody-options{display:none!important}
+.rp-card[data-user-id] .rp-hud-ambient-canvas{width:calc(100% + 2 * var(--rp-ambient-side,60px));height:calc(100% + var(--rp-ambient-top,200px));left:calc(-1 * var(--rp-ambient-side,60px));bottom:0;top:auto}
+
+.rp-background-preview-stage .rp-spectral-diagnostic{position:absolute;z-index:10;left:6px;top:6px;max-width:calc(100% - 12px);padding:5px 8px;background:rgba(15,10,24,.88);border:1px solid #ff3dcb;color:#fff;font:11px/1.4 monospace;pointer-events:none;white-space:normal}
+.rp-background-preview-stage .rp-spectral-diagnostic[hidden]{display:none!important}
+
+.rp-electric-preview .rp-background-profile-image{height:70%;bottom:15%}
+
+/* Docked preview lives outside the scrolling profile editor. */
+.rp-background-preview-dock{position:fixed;box-sizing:border-box;padding:10px;border:1px solid #705968;border-radius:9px;background:#17121b;color:#f0e8ed;box-shadow:0 6px 24px #0008;max-height:calc(100vh - 16px);overflow:auto;font-size:14px}
+.rp-background-preview-dock[hidden],.rp-background-preview-dock [hidden],.rp-background-picker[hidden]{display:none!important}
+.rp-background-preview-dock header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rp-background-preview-dock header button{width:32px;min-width:32px;height:28px;color:inherit;background:#332633;border:1px solid #705968;border-radius:5px;cursor:pointer}
+.rp-background-preview-dock .rp-background-preview-stage{width:100%;margin:10px 0 0}
+.rp-background-preview-toggle{margin:4px 0 10px;cursor:pointer}
+.rp-background-plane .rp-background-add{margin-bottom:10px}
+
+.rp-background-preview-dock footer{display:flex;justify-content:center;margin-top:10px;padding-right:18px}
+.rp-background-preview-dock .rp-animation-test-button{display:flex;align-items:center;gap:8px;width:auto;padding:6px 12px;color:inherit;background:#332633;border:1px solid #705968;border-radius:5px;touch-action:none}
+.rp-background-preview-dock .rp-animation-test-button small{font-size:11px;opacity:.75}
+.rp-background-preview-dock .rp-animation-test-button.rp-testing{background:#77551c;color:#fff}
+.rp-background-preview-dock .rp-background-preview-resize{position:absolute;right:2px;bottom:2px;width:22px;height:22px;padding:0;border:0;background:transparent;color:#c8aabd;cursor:nwse-resize;touch-action:none;line-height:1}
+
+.rp-background-list > .rp-background-editor{margin-top:0;min-width:0}
+
+/* Shared preview controls for the Animations and Halo tabs. */
+#rp-config .rp-background-preview-toggle{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:7px 14px;border:1px solid #705968;border-radius:5px;background:#332633;color:#f0e8ed;font:inherit;margin:0 0 12px;width:auto}
+.rp-portrait-preview-halo{position:absolute;z-index:1;inset:14%;border-radius:50%;filter:blur(14px);pointer-events:none;transition:opacity 160ms ease,transform 160ms ease}
+.rp-background-profile-image{z-index:2;transform-origin:center bottom}
+.rp-background-preview-front{z-index:3}
+.rp-background-preview .rp-melody-demo{display:none!important}
+
+/* Consistent field layout for every background effect. */
+#rp-config .rp-background-layer-controls {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start;}
+#rp-config .rp-background-control-group {min-width:0;margin:0;padding:12px;border:1px solid var(--mt-line,#777);border-radius:8px;}
+#rp-config .rp-background-control-group > legend {padding:0 6px;font-weight:600;}
+#rp-config .rp-background-control-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px;align-items:start;}
+#rp-config .rp-background-control-grid > label {display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:6px;min-width:0;margin:0;}
+#rp-config .rp-background-control-grid :is(select,input[type="number"],input[type="range"]) {width:100%;min-width:0;box-sizing:border-box;}
+#rp-config .rp-background-control-grid :is(select,input[type="number"]) {min-height:36px;}
+#rp-config .rp-background-control-grid input[type="range"] {margin:8px 0 0;}
+#rp-config .rp-background-control-grid output {display:block;min-height:1.4em;font-variant-numeric:tabular-nums;}
+#rp-config .rp-background-control-grid > .rp-background-check-field {flex-direction:row;align-items:center;min-height:36px;align-self:center;}
+#rp-config .rp-background-wide-field {grid-column:1 / -1;min-width:0;}
+#rp-config .rp-background-control-grid small {font-weight:normal;line-height:1.4;}
+#rp-config .rp-background-control-grid input[type="color"] {width:60px;height:36px;}
+
+#rp-config .rp-background-field-title {min-height:2.6em;display:flex;align-items:flex-end;line-height:1.3;}
+
+/* Illustrated rows keep their labels live and their commands theme-aware. */
+.rp-background-row[data-effect="expression-emotes"]{--rp-animation-banner:url("../assets/animation-banners/expression-emotes.webp");}
+.rp-background-row[data-effect="melody"]{--rp-animation-banner:url("../assets/animation-banners/melody.webp");}
+.rp-background-row[data-effect="embers"]{--rp-animation-banner:url("../assets/animation-banners/embers.webp");}
+.rp-background-row[data-effect="flames-border"]{--rp-animation-banner:url("../assets/animation-banners/flames-border.webp");}
+.rp-background-row[data-effect="fire-aura"]{--rp-animation-banner:url("../assets/animation-banners/fire-aura.webp");}
+.rp-background-row[data-effect="broken-mirror"]{--rp-animation-banner:url("../assets/animation-banners/broken-mirror.webp");}
+.rp-background-row[data-effect="magic-wave"]{--rp-animation-banner:url("../assets/animation-banners/magic-wave.webp");}
+.rp-background-row[data-effect="genie-mirage"]{--rp-animation-banner:url("../assets/animation-banners/genie-mirage.webp");}
+.rp-background-row[data-effect="fireflies"]{--rp-animation-banner:url("../assets/animation-banners/fireflies.webp");}
+.rp-background-row[data-effect="living-frost"]{--rp-animation-banner:url("../assets/animation-banners/living-frost.webp");}
+.rp-background-row[data-effect="disintegration"]{--rp-animation-banner:url("../assets/animation-banners/disintegration.webp");}
+.rp-background-row[data-effect="shadows"]{--rp-animation-banner:url("../assets/animation-banners/shadows.webp");}
+.rp-background-row[data-effect="lightning"]{--rp-animation-banner:url("../assets/animation-banners/lightning.webp");}
+
+#rp-config .rp-background-row {position:relative;isolation:isolate;overflow:hidden;min-height:54px;}
+#rp-config .rp-background-row::before {content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,#09041044,#09041011 45%,#090410cc 74%),var(--rp-animation-banner) center/cover no-repeat,#100815;}
+#rp-config .rp-background-row .rp-background-name {color:#fff3dc !important;text-shadow:0 1px 3px #000,0 0 7px #000,0 0 14px #000;font-weight:700;}
+#rp-config .rp-background-row .rp-background-rank {background:#100815d9 !important;color:#fff3dc !important;border-color:var(--mt-line,#a78a66) !important;}
+#rp-config .rp-background-row .rp-background-actions {position:relative;}
+@media(max-width:680px){#rp-config .rp-background-row::before {background-position:top center;background-size:auto,auto 64px;}#rp-config .rp-background-row .rp-background-actions{padding-top:5px;}}
+
+/* Detached settings: top layer avoids clipping by the main configuration window. */
+#rp-config .rp-background-settings-dock {
+ position:fixed!important;inset:auto;margin:0!important;box-sizing:border-box;
+ padding:0 0 30px;overflow:hidden;resize:none;overscroll-behavior:contain;
+ color:var(--mt-ink,#f0e8ed);background:var(--mt-surface,#17121b);
+ border:1px solid var(--mt-line,#705968);border-radius:9px;
+ box-shadow:0 6px 24px #0008;
+}
+#rp-config .rp-background-settings-dock .rp-background-top {
+ position:sticky;top:-12px;z-index:2;padding:10px 0;
+ background:var(--mt-surface,#17121b);align-items:flex-start;
+}
+#rp-config .rp-background-settings-dock .rp-background-control-grid {grid-template-columns:minmax(0,1fr);}
+#rp-config .rp-background-settings-dock .rp-background-top button {flex:0 0 auto;}
+/* Only the shadow layer breathes. The button and its label stay opaque. */
+#rp-config button.rp-unsaved {position:relative;overflow:visible}
+#rp-config button.rp-unsaved::after {
+  content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;
+  box-shadow:0 0 5px #ffcf78bb,0 0 13px 2px #efb64b80;
+  opacity:.85;animation:rp-unsaved-pulse 4s ease-in-out infinite;
+}
+@keyframes rp-unsaved-pulse {
+  0%,100% {opacity:.7}
+  50% {opacity:1}
+}
+@media(prefers-reduced-motion:reduce){#rp-config button.rp-unsaved::after{animation:none}}
+.rp-unsaved-dialog {box-sizing:border-box;width:min(32rem,94vw);padding:clamp(16px,4vw,24px);border:1px solid var(--mt-line,#916c37);border-radius:10px;background:var(--mt-surface,#26060f);color:var(--mt-ink,#fff0d6);}
+.rp-unsaved-dialog[open]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 16px;}
+.rp-unsaved-dialog p{grid-column:1/-1;margin:0;line-height:1.45;}
+.rp-unsaved-dialog::backdrop{background:#0008;}
+.rp-unsaved-dialog button{box-sizing:border-box;width:100%;min-width:0;min-height:48px;height:auto;margin:0;padding:10px 6px;font-size:1.125rem;font-weight:700;line-height:1.25;color:inherit;background:var(--mt-panel,#390913);border:1px solid var(--mt-line,#916c37);border-radius:7px;cursor:pointer;}
+.rp-unsaved-dialog button:is(:hover,:focus-visible){border-color:var(--mt-highlight,#e0bb70);box-shadow:0 0 8px var(--mt-glow,#df174138);}
+
+#rp-config .rp-background-settings-dock:popover-open {display:flex;flex-direction:column}
+#rp-config .rp-background-settings-scroll {
+ flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px;
+}
+#rp-config .rp-background-settings-dock > .rp-background-settings-resize {
+ position:absolute;right:1px;bottom:1px;display:grid;place-items:center;
+ width:32px;height:28px;min-height:0;min-width:0;margin:0;padding:0;
+ background:transparent!important;border:0;box-shadow:none;
+ color:var(--mt-ink,#c8aabd)!important;cursor:ns-resize;touch-action:none;user-select:none;line-height:1;
+}
+#rp-config .rp-background-settings-resize:is(:hover,:focus-visible) {color:var(--mt-highlight,#ffce72)!important}
