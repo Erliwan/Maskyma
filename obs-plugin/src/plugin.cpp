@@ -15,6 +15,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <list>
 #include <sstream>
 #include <algorithm>
 #include <cctype>
@@ -34,7 +35,6 @@ MODULE_EXPORT const char *obs_module_description(void) { return "Maskyma native 
 
 static std::atomic<bool> running{false};
 static std::thread server_thread;
-static SOCKET listen_socket = INVALID_SOCKET;
 static std::mutex state_mutex;
 static std::string snapshot = R"({"settings":{"showNames":true,"portraitSize":260,"portraitGap":16,"highlightSpeaker":true},"users":[]})";
 static constexpr int PORT = 17891;
@@ -58,7 +58,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .name{text-align:center;color:#fff;font-weight:700;font-size:22px;text-shadow:0 2px 5px #000,0 0 3px #000;margin-top:-8px;white-space:nowrap}
 </style></head><body><div id="root"></div><script>
 const route=location.pathname;
-let es,last='',renderToken=0;
+let es,last='',pending='',renderToken=0;
 const imageCache=new Map();
 const preload=src=>{
  if(!src)return Promise.resolve();
@@ -68,13 +68,17 @@ const preload=src=>{
 };
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function render(d){
- const sig=JSON.stringify(d); if(sig===last)return;
+ // Heartbeats refresh connectivity without changing the displayed portraits.
+ const sig=JSON.stringify([route,d.users,d.settings]);
+ if(sig===pending)return;
+ if(sig===last){pending='';renderToken++;return;}
+ pending=sig;
  const token=++renderToken;
  let u=d.users||[], s=d.settings||{}, mode='all';
  if(route.endsWith('/players'))mode='players'; else if(route.endsWith('/gm'))mode='gm'; else if(route.endsWith('/speaker'))mode='speaker';
  if(mode==='gm')u=u.filter(x=>x.isGM); if(mode==='players')u=u.filter(x=>!x.isGM); if(mode==='speaker')u=u.filter(x=>x.isSpeaking);
- let size=Number(s.portraitSize||260), gap=Number(s.portraitGap||16), orient='horizontal';
- if(mode==='players'){size=Number(s.playersPortraitSize||size);gap=Number(s.playersPortraitGap||gap);orient=s.playersOrientation||'horizontal'}
+ let size=Number(s.portraitSize||260), gap=Number(s.portraitGap??16), orient='horizontal';
+ if(mode==='players'){size=Number(s.playersPortraitSize||size);gap=Number(s.playersPortraitGap??gap);orient=s.playersOrientation||'horizontal'}
  if(mode==='gm')size=Number(s.gmPortraitSize||size); if(mode==='speaker')size=Number(s.speakerPortraitSize||size);
  const names=s.showNames!==false, hi=s.highlightSpeaker!==false;
  // Keep the current overlay visible until every replacement portrait has
@@ -82,7 +86,7 @@ async function render(d){
  // when Foundry switches to an image the OBS browser has not cached yet.
  await Promise.all(u.map(x=>preload(x.isSpeaking?(x.speakingImage||x.idleImage):x.idleImage)));
  if(token!==renderToken)return;
- last=sig;
+ pending='';last=sig;
  root.innerHTML='<div class="row '+(orient==='vertical'?'vertical':'')+'" style="gap:'+gap+'px">'+u.map(x=>{
   const img=x.isSpeaking?(x.speakingImage||x.idleImage):x.idleImage;
   const halo=(x.isSpeaking&&x.haloEnabled!==false)?Math.max(0,Math.round((x.haloIntensity||0)/100*24)):0;
@@ -171,62 +175,114 @@ static std::string response(int code, const char *type, const std::string &body,
     o << "\r\n" << body;
     return o.str();
 }
-static void send_all(SOCKET s,const std::string &v){ size_t p=0; while(p<v.size()){int n=send(s,v.data()+p,(int)(v.size()-p),0); if(n<=0)break;p+=n;} }
+static void send_all(SOCKET s,const std::string &v){ size_t p=0; while(running && p<v.size()){int n=send(s,v.data()+p,(int)(v.size()-p),0); if(n<=0)break;p+=n;} }
 
 static void client(SOCKET c) {
     DWORD timeout=5000; setsockopt(c,SOL_SOCKET,SO_RCVTIMEO,(const char*)&timeout,sizeof(timeout)); setsockopt(c,SOL_SOCKET,SO_SNDTIMEO,(const char*)&timeout,sizeof(timeout));
     std::string req; char buf[8192]; int n;
-    while ((n=recv(c,buf,sizeof(buf),0))>0){ req.append(buf,n); if(req.size()>MAX_REQUEST_BYTES){send_all(c,response(413,"application/json",R"({"ok":false,"error":"request too large"})"));closesocket(c);return;} if(req.find("\r\n\r\n")!=std::string::npos)break; }
-    auto eol=req.find("\r\n"); if(eol==std::string::npos){closesocket(c);return;}
+    while (running && (n=recv(c,buf,sizeof(buf),0))>0){ req.append(buf,n); if(req.size()>MAX_REQUEST_BYTES){send_all(c,response(413,"application/json",R"({"ok":false,"error":"request too large"})"));return;} if(req.find("\r\n\r\n")!=std::string::npos)break; }
+    auto eol=req.find("\r\n"); if(eol==std::string::npos){return;}
     std::istringstream first(req.substr(0,eol)); std::string method,path,ver; first>>method>>path>>ver;
-    if (ver != "HTTP/1.1" && ver != "HTTP/1.0") { send_all(c,response(400,"application/json",R"({"ok":false})")); closesocket(c); return; }
+    if (ver != "HTTP/1.1" && ver != "HTTP/1.0") { send_all(c,response(400,"application/json",R"({"ok":false})"));  return; }
     std::string origin=header_value(req,"Origin");
     std::string marker=header_value(req,"X-Maskyma-OBS");
     size_t content_len=0; std::string cl=header_value(req,"Content-Length");
-    if(!cl.empty()) { try { size_t used=0; unsigned long long v=std::stoull(cl,&used); if(used!=cl.size() || v>MAX_REQUEST_BYTES) throw std::out_of_range("len"); content_len=(size_t)v; } catch(...) { send_all(c,response(413,"application/json",R"({"ok":false,"error":"invalid length"})")); closesocket(c); return; } }
+    if(!cl.empty()) { try { size_t used=0; unsigned long long v=std::stoull(cl,&used); if(used!=cl.size() || v>MAX_REQUEST_BYTES) throw std::out_of_range("len"); content_len=(size_t)v; } catch(...) { send_all(c,response(413,"application/json",R"({"ok":false,"error":"invalid length"})"));  return; } }
     auto hdr=req.find("\r\n\r\n"); std::string body=hdr==std::string::npos?"":req.substr(hdr+4);
-    while(body.size()<content_len && (n=recv(c,buf,sizeof(buf),0))>0) { body.append(buf,n); if(body.size()>MAX_REQUEST_BYTES){send_all(c,response(413,"application/json",R"({"ok":false,"error":"request too large"})"));closesocket(c);return;} }
-    if(body.size()<content_len){send_all(c,response(400,"application/json",R"({"ok":false,"error":"short body"})"));closesocket(c);return;}
+    while(running && body.size()<content_len && (n=recv(c,buf,sizeof(buf),0))>0) { body.append(buf,n); if(body.size()>MAX_REQUEST_BYTES){send_all(c,response(413,"application/json",R"({"ok":false,"error":"request too large"})"));return;} }
+    if(body.size()<content_len){send_all(c,response(400,"application/json",R"({"ok":false,"error":"short body"})"));return;}
 
     if(method=="OPTIONS"){
-        if(!valid_origin(origin)){send_all(c,response(403,"text/plain","Forbidden"));closesocket(c);return;}
-        send_all(c,response(204,"text/plain","",origin));closesocket(c);return;
+        if(!valid_origin(origin)){send_all(c,response(403,"text/plain","Forbidden"));return;}
+        send_all(c,response(204,"text/plain","",origin));return;
     }
     if(method=="POST" && path=="/foundry/state"){
         // Authenticate before allowing an origin to become trusted. This prevents
         // an unauthenticated preflight/request from pinning the bridge to a hostile origin.
-        if(marker!="1" || !valid_origin(origin) || !authorized(req) || !origin_allowed_or_claim(origin,true)){send_all(c,response(403,"application/json",R"({"ok":false,"error":"unauthorized"})",origin));closesocket(c);return;}
-        if(body.find("\"users\"")==std::string::npos || body.find("\"settings\"")==std::string::npos){send_all(c,response(400,"application/json",R"({"ok":false})",origin));closesocket(c);return;}
+        if(marker!="1" || !valid_origin(origin) || !authorized(req) || !origin_allowed_or_claim(origin,true)){send_all(c,response(403,"application/json",R"({"ok":false,"error":"unauthorized"})",origin));return;}
+        if(body.find("\"users\"")==std::string::npos || body.find("\"settings\"")==std::string::npos){send_all(c,response(400,"application/json",R"({"ok":false})",origin));return;}
         {std::lock_guard<std::mutex> g(state_mutex); snapshot=body.substr(0,MAX_REQUEST_BYTES); ++state_revision;} state_cv.notify_all();
         foundry_seen = true;
-        send_all(c,response(200,"application/json",R"({"ok":true})",origin)); closesocket(c); return;
+        send_all(c,response(200,"application/json",R"({"ok":true})",origin));  return;
     }
-    if(path=="/api/state"){std::string st;{std::lock_guard<std::mutex>g(state_mutex);st=snapshot;}send_all(c,response(200,"application/json",st));closesocket(c);return;}
+    if(path=="/api/state"){std::string st;{std::lock_guard<std::mutex>g(state_mutex);st=snapshot;}send_all(c,response(200,"application/json",st));return;}
     if(path=="/status"){
         std::string st = std::string(R"({"ok":true,"service":"Maskyma OBS Plugin","port":17891,"foundryConnected":)") + (foundry_seen.load()?"true":"false") + "}";
-        send_all(c,response(200,"application/json",st));closesocket(c);return;
+        send_all(c,response(200,"application/json",st));return;
     }
-    if(path=="/overlay"||path=="/overlay/players"||path=="/overlay/gm"||path=="/overlay/speaker"){send_all(c,response(200,"text/html; charset=utf-8",overlay_html));closesocket(c);return;}
+    if(path=="/overlay"||path=="/overlay/players"||path=="/overlay/gm"||path=="/overlay/speaker"){send_all(c,response(200,"text/html; charset=utf-8",overlay_html));return;}
     if(path=="/events"){
         std::string h="HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: keep-alive\r\nX-Content-Type-Options: nosniff\r\n\r\n";
         send_all(c,h); uint64_t seen=UINT64_MAX;
         while(running){ std::string st; uint64_t rev; {std::unique_lock<std::mutex>g(state_mutex); state_cv.wait_for(g,std::chrono::seconds(15),[&]{return !running || state_revision!=seen;}); if(!running)break; st=snapshot; rev=state_revision;} if(rev!=seen){ std::string event="data: "+st+"\n\n"; if(send(c,event.c_str(),(int)event.size(),0)<=0)break; seen=rev; } else { const char *ping=": ping\n\n"; if(send(c,ping,8,0)<=0)break; } }
-        closesocket(c); return;
+         return;
     }
-    send_all(c,response(404,"text/plain","Maskyma OBS Plugin")); closesocket(c);
+    send_all(c,response(404,"text/plain","Maskyma OBS Plugin"));
 }
+
+// Only the server thread owns the list and the listening socket. A worker
+// closes its own socket under the same lock used to interrupt a pending read.
+struct ClientTask {
+    std::mutex mutex;
+    SOCKET socket;
+    std::thread worker;
+
+    explicit ClientTask(SOCKET accepted) : socket(accepted), worker([this, accepted] {
+        try { client(accepted); }
+        catch (...) { blog(LOG_WARNING, "[Maskyma] Client request failed"); }
+        std::lock_guard<std::mutex> guard(mutex);
+        closesocket(accepted);
+        socket = INVALID_SOCKET;
+    }) {}
+
+    bool finished() {
+        std::lock_guard<std::mutex> guard(mutex);
+        return socket == INVALID_SOCKET;
+    }
+
+    void interrupt() {
+        std::lock_guard<std::mutex> guard(mutex);
+        if (socket != INVALID_SOCKET) shutdown(socket, SD_BOTH);
+    }
+
+    ~ClientTask() { worker.join(); }
+};
 
 static void server() {
     WSADATA w; if(WSAStartup(MAKEWORD(2,2),&w)!=0)return;
-    listen_socket=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP); if(listen_socket==INVALID_SOCKET){WSACleanup();return;}
+    SOCKET listen_socket=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP); if(listen_socket==INVALID_SOCKET){WSACleanup();return;}
     sockaddr_in a{}; a.sin_family=AF_INET; a.sin_port=htons(PORT); inet_pton(AF_INET,"127.0.0.1",&a.sin_addr);
     int yes=1; setsockopt(listen_socket,SOL_SOCKET,SO_REUSEADDR,(char*)&yes,sizeof(yes));
     if(bind(listen_socket,(sockaddr*)&a,sizeof(a))==SOCKET_ERROR || listen(listen_socket,SOMAXCONN)==SOCKET_ERROR){closesocket(listen_socket);listen_socket=INVALID_SOCKET;WSACleanup();return;}
     blog(LOG_INFO,"[Maskyma] Native OBS bridge active on 127.0.0.1:%d",PORT);
-    while(running){SOCKET c=accept(listen_socket,nullptr,nullptr);if(c==INVALID_SOCKET)break;std::thread(client,c).detach();}
-    if(listen_socket!=INVALID_SOCKET)closesocket(listen_socket); listen_socket=INVALID_SOCKET; WSACleanup();
+    std::list<ClientTask> clients;
+    while (running) {
+        clients.remove_if([](ClientTask &task) { return task.finished(); });
+        fd_set readable;
+        FD_ZERO(&readable);
+        FD_SET(listen_socket, &readable);
+        timeval timeout{0, 200000};
+        const int ready = select(0, &readable, nullptr, nullptr, &timeout);
+        if (ready == SOCKET_ERROR || !running) break;
+        if (!ready) continue;
+        SOCKET c = accept(listen_socket, nullptr, nullptr);
+        if (c == INVALID_SOCKET) break;
+        try { clients.emplace_back(c); }
+        catch (...) { closesocket(c); }
+    }
+    closesocket(listen_socket);
+    running = false;
+    state_cv.notify_all();
+    for (auto &task : clients) task.interrupt();
+    clients.clear();
+    WSACleanup();
 }
-static void stop_server(){running=false;state_cv.notify_all();if(listen_socket!=INVALID_SOCKET){shutdown(listen_socket,SD_BOTH);closesocket(listen_socket);listen_socket=INVALID_SOCKET;}if(server_thread.joinable())server_thread.join();}
+
+static void stop_server() {
+    running = false;
+    state_cv.notify_all();
+    if (server_thread.joinable()) server_thread.join();
+}
 
 static void copy_text_to_clipboard(HWND owner, const std::string &text) {
     if (!OpenClipboard(owner)) return;
@@ -265,7 +321,7 @@ static LRESULT CALLBACK config_wndproc(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
         case WM_CREATE: {
             HFONT titleFont=CreateFontA(22,0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,DEFAULT_QUALITY,DEFAULT_PITCH|FF_DONTCARE,"Segoe UI");
             HWND title=add_static(hwnd,"Maskyma OBS Plugin",18,14,430,30); SendMessageA(title,WM_SETFONT,(WPARAM)titleFont,TRUE);
-            add_static(hwnd,"Version 1.1.2",18,45,160,20);
+            add_static(hwnd,"Version 1.1.3",18,45,160,20);
             add_static(hwnd,"Bridge OBS :",18,78,100,20); add_static(hwnd,"Actif - 127.0.0.1:17891",120,78,300,20);
             add_static(hwnd,"Foundry :",18,103,100,20); foundry_status_hwnd=add_static(hwnd,foundry_seen.load()?"Connecte - etat recu":"En attente de connexion",120,103,300,20);
 
@@ -320,7 +376,7 @@ bool obs_module_load(void){
     foundry_seen=false;
     running=true; server_thread=std::thread(server);
     obs_frontend_add_tools_menu_item("Maskyma",tools_cb,nullptr);
-    blog(LOG_INFO,"[Maskyma] OBS plugin v1.1.2 loaded");
+    blog(LOG_INFO,"[Maskyma] OBS plugin v1.1.3 loaded");
     return true;
 }
 void obs_module_unload(void){if(config_hwnd && IsWindow(config_hwnd)) DestroyWindow(config_hwnd);stop_server();blog(LOG_INFO,"[Maskyma] OBS plugin unloaded");}
