@@ -10,6 +10,7 @@ Each component is distributed separately. Select the ZIP for your application.
 
 | Component | Version | Package |
 | --- | --- | --- |
+| [Maskyma for Foundry VTT](maskyma/) | [1.3.3](https://github.com/Erliwan/Maskyma/releases/tag/foundry/v1.3.3) · Current version for testing | [Download ZIP](maskyma/releases/Maskyma-Foundry-v1.3.3.zip) |
 | [Maskyma for Foundry VTT](maskyma/) | [1.3.2](https://github.com/Erliwan/Maskyma/releases/tag/foundry/v1.3.2) · Stable fallback | [Download ZIP](maskyma/releases/Maskyma-Foundry-v1.3.2.zip) |
 | [Maskyma for OBS Studio](obs-plugin/) | [1.1.2](https://github.com/Erliwan/Maskyma/releases/tag/obs/v1.1.2) | [Download ZIP](obs-plugin/releases/Maskyma-OBS-v1.1.2-Windows-x64.zip) |
 | [Maskyma for Stream Deck](streamdeck-plugin/) | [1.1.4](https://github.com/Erliwan/Maskyma/releases/tag/streamdeck/v1.1.4) | [Download ZIP](streamdeck-plugin/releases/Maskyma-StreamDeck-v1.1.4.zip) |

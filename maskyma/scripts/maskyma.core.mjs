@@ -35,6 +35,7 @@ const state = {
   stream: null,
   context: null,
   analyser: null,
+  voiceSamples: null,
   gain: null,
   raf: null,
   speaking: false,
@@ -47,6 +48,9 @@ const state = {
   lastThreshold: 0.01,
   imageCache: new Map(),
   lastGoodImages: new Map(),
+  pendingPortraits: new Map(),
+  microphoneRequest: null,
+  microphoneRevision: 0,
   socketRegistered: false,
   sync: { status: "local", lastPong: 0, peers: new Set(), timer: null },
   dragCleanup: [],
@@ -246,7 +250,12 @@ Hooks.once("ready", async () => {
   // Try to restore the user's preferred microphone state. Browsers may still
   // require a one-time permission gesture; in that case the regular HUD button remains available.
   if (game.settings.get(MODULE_ID, "microphoneEnabled")) {
-    setTimeout(() => startMicrophone({ silent: true }).catch(() => {}), 350);
+    const revision = state.microphoneRevision;
+    setTimeout(() => {
+      if (!state.destroyed && revision === state.microphoneRevision && game.settings.get(MODULE_ID, "microphoneEnabled")) {
+        void startMicrophone({ silent: true });
+      }
+    }, 350);
   }
   tokenSelection?.schedule();
   console.info(`${MODULE_ID} | v${getModuleVersion()} ready for ${game.user.name}`);
@@ -331,7 +340,7 @@ function keybinding(name, callback, gmOnly = false) {
 
 
 function getModuleVersion() {
-  return installedVersion || String(game.modules?.get?.(MODULE_ID)?.version || "1.3.2");
+  return installedVersion || String(game.modules?.get?.(MODULE_ID)?.version || "1.3.3");
 }
 async function refreshInstalledVersion() {
   try {
@@ -388,7 +397,33 @@ function updatePortraitPreloadProgress() {
     else el.textContent = CURRENT_LANGUAGE === "fr" ? `Préchargement : ${portraitPreloadProgress.ready} / ${portraitPreloadProgress.total} portraits prêts${portraitPreloadProgress.running ? "…" : ""}` : `Preloading: ${portraitPreloadProgress.ready} / ${portraitPreloadProgress.total} portraits ready${portraitPreloadProgress.running ? "…" : ""}`;
   });
 }
+let expressionPreloadKey = "";
+let expressionQueue = [];
+let expressionWorkers = 0;
+
+// Follow the selected character even when the expression bar is hidden.
+// Keep at most two priority jobs and share their promises with activation.
+function prioritizeExpressions(expressions) {
+  if (!game.settings.get(MODULE_ID, "preloadPortraits")) return;
+  const key = JSON.stringify(expressions.map(p => [p.id, p.idleImage, p.speakingImage]));
+  if (key === expressionPreloadKey) return;
+  expressionPreloadKey = key;
+  expressionQueue = expressions.length > 1 ? expressions.slice() : [];
+  function pump() {
+    while (expressionWorkers < 2 && expressionQueue.length) {
+      expressionWorkers++;
+      preloadProfileImages(expressionQueue.shift()).catch(() => false).finally(() => {
+        expressionWorkers--;
+        pump();
+      });
+    }
+  }
+  pump();
+}
+
 function clearPortraitPreloadCache() {
+  expressionPreloadKey = "";
+  expressionQueue = [];
   portraitPreloadGeneration++;
   portraitPreloadCache.clear();
   portraitPreloadImages.clear();
@@ -421,22 +456,36 @@ function preloadPortraitUrl(url) {
     img.src = src;
   });
   portraitPreloadCache.set(src, promise);
+  const forget = () => {
+    if (portraitPreloadCache.get(src) === promise) portraitPreloadCache.delete(src);
+  };
+  promise.then(ok => { if (!ok) forget(); }, forget);
   return promise;
 }
 async function preloadProfileImages(profile) {
   if (!profile || !game.settings.get(MODULE_ID, "preloadPortraits")) return false;
   const idle = String(profile.idleImage || "").trim();
   const speaking = String(profile.speakingImage || idle).trim();
-  const results = await Promise.all([preloadPortraitUrl(idle), speaking === idle ? preloadPortraitUrl(idle) : preloadPortraitUrl(speaking)]);
+  if (speaking === idle) return preloadPortraitUrl(idle);
+  const results = await Promise.all([preloadPortraitUrl(idle), preloadPortraitUrl(speaking)]);
   return results.every(Boolean);
 }
 function prioritizedProfilesForPreload() {
   const profiles = getProfiles();
   const byId = new Map(profiles.map(p => [p.id, p]));
   const ids = expressionFamily(profiles, getActiveProfile()).map(p => p.id);
-  for (const page of normalizeShortcutPages(state.shortcutPages || [])) for (const id of page) if (id && byId.has(id) && !ids.includes(id)) ids.push(id);
-  for (const p of profiles) if ((Number(p.favoriteSlot || 0) > 0 || p.libraryFavorite) && !ids.includes(p.id)) ids.push(p.id);
-  for (const p of profiles) if (!ids.includes(p.id)) ids.push(p.id);
+  // Keep the family's original order, then shortcuts, favorites and the remaining portraits.
+  const queued = new Set(ids);
+  const enqueue = id => {
+    if (queued.has(id)) return;
+    queued.add(id);
+    ids.push(id);
+  };
+  for (const page of normalizeShortcutPages(state.shortcutPages || [])) {
+    for (const id of page) if (id && byId.has(id)) enqueue(id);
+  }
+  for (const p of profiles) if (Number(p.favoriteSlot || 0) > 0 || p.libraryFavorite) enqueue(p.id);
+  for (const p of profiles) enqueue(p.id);
   return ids.map(id => byId.get(id)).filter(Boolean);
 }
 function schedulePortraitPreload() {
@@ -449,8 +498,9 @@ function schedulePortraitPreload() {
   const step = async deadline => {
     if (generation !== portraitPreloadGeneration || !game.settings.get(MODULE_ID, "preloadPortraits")) return;
     let count = 0;
-    while (index < queue.length && count < 2 && (!deadline || deadline.timeRemaining() > 4)) {
+    while (index < queue.length && count < 2 && (!deadline || (deadline.didTimeout && count === 0) || deadline.timeRemaining() > 4)) {
       await preloadProfileImages(queue[index++]);
+      if (generation !== portraitPreloadGeneration) return;
       portraitPreloadProgress.ready = index; count++; updatePortraitPreloadProgress();
     }
     if (index < queue.length) {
@@ -491,8 +541,8 @@ async function createExpression(parentId, name) {
     profileName:String(name).trim().slice(0,120), isNarrator:false, favoriteSlot:0, libraryFavorite:false};
   const layers = game.user.getFlag(MODULE_ID, "ambientBackgroundAnimations") || {};
   // Copy effect layers, never share mutable settings between expressions.
-  if (layers[parent.id]) await game.user.setFlag(MODULE_ID, "ambientBackgroundAnimations", {...layers,[copy.id]:structuredClone(layers[parent.id])});
-  await saveProfiles([...getProfiles(), copy]);
+  const related = layers[parent.id] ? {ambientBackgroundAnimations: {[copy.id]: structuredClone(layers[parent.id])}} : {};
+  await saveProfiles([...getProfiles(), copy], related);
   return copy;
 }
 function installExpressionEditor(panel) {
@@ -547,10 +597,13 @@ function configureTemporaryEditor(panel, enabled) {
   if (enabled) panel.querySelector('[data-editor-tab="animations"]')?.click();
   for (const action of ['deleteProfile','duplicateProfile']) { const button = panel.querySelector(`[data-action="${action}"]`); if (button) button.disabled = enabled; }
 }
-async function saveTemporaryTemplate(profile) {
+function temporarySettings(profile) {
+  return {haloColor:profile.haloColor,haloIntensity:profile.haloIntensity,haloSize:profile.haloSize,animations:profile.animations};
+}
+async function saveTemporaryTemplate(profile, persisted = false) {
   if (!game.user.isGM) return;
-  const template = {haloColor:profile.haloColor,haloIntensity:profile.haloIntensity,haloSize:profile.haloSize,animations:profile.animations};
-  await game.user.setFlag(MODULE_ID, "temporaryAvatarTemplate", template);
+  const template = temporarySettings(profile);
+  if (!persisted) await game.user.setFlag(MODULE_ID, "temporaryAvatarTemplate", template);
   if (state.temporaryProfile) {
     Object.assign(state.temporaryProfile, template);
     await applyProfileAnimations(state.temporaryProfile);
@@ -561,18 +614,61 @@ async function saveTemporaryTemplate(profile) {
 function getProfiles() { return Array.isArray(state.profiles) ? state.profiles : []; }
 function getActiveProfileId() { return state.activeProfileId || ""; }
 
-async function saveProfiles(profiles) {
-  const next = Array.isArray(profiles) ? profiles : [];
-  await game.user.setFlag(MODULE_ID, "profiles", next);
-  state.profiles = next;
-  emitPublicHook("profilesChanged", { userId: game.user.id, profiles: state.profiles });
+// A single User document update keeps dependent flags together. Do not publish
+// local changes or notify listeners before Foundry accepts the write.
+async function commitProfileFlags(flags) {
+  const saved = await game.user.update({flags: {[MODULE_ID]: flags}});
+  // Foundry may return no document when the diff is empty. Confirm every
+  // requested value, including partial layer updates, before accepting a no-op.
+  if (!saved) {
+    const matches = (stored, expected) => {
+      if (expected === null || typeof expected !== "object") return stored === expected;
+      if (!stored || typeof stored !== "object" || Array.isArray(stored) !== Array.isArray(expected)) return false;
+      if (Array.isArray(expected) && stored.length !== expected.length) return false;
+      return Object.entries(expected).every(([key, value]) => key.startsWith("-=")
+        ? !Object.hasOwn(stored, key.slice(2))
+        : Object.hasOwn(stored, key) && matches(stored[key], value));
+    };
+    if (!Object.entries(flags).every(([key, value]) => matches(game.user.getFlag(MODULE_ID, key), value))) {
+      throw new Error("Profile update cancelled");
+    }
+  }
+  for (const key of ["profiles", "categories", "shortcutPages", "activeProfileId"]) {
+    if (Object.hasOwn(flags, key)) state[key] = flags[key];
+  }
+  if (flags.profiles) emitPublicHook("profilesChanged", { userId: game.user.id, profiles: state.profiles });
+  if (flags.shortcutPages) {
+    renderShortcutBar();
+    emitPublicHook("shortcutsChanged", { userId: game.user.id, pages: state.shortcutPages });
+  }
 }
 
+async function saveProfiles(profiles, related = {}) {
+  await commitProfileFlags({ ...related, profiles: Array.isArray(profiles) ? profiles : [] });
+}
 
+async function saveEditorProfile(panel, profile, profiles) {
+  const temporary = profile.id === TEMPORARY_TEMPLATE_ID;
+  if (temporary && !game.user.isGM) return false;
+  const flags = {categories: dedupeCategories([...getCategories(), ...profile.categories])};
+  if (temporary) flags.temporaryAvatarTemplate = temporarySettings(profile);
+  else {
+    flags.profiles = profiles;
+    if (profile.isNarrator) flags.activeProfileId = profile.id;
+  }
+  // The animation editor supplies a snapshot on its own save queue. The
+  // standalone event remains usable by callers without a profile transaction.
+  const detail = {
+    profileId: profile.id,
+    commit: layers => commitProfileFlags({...flags, ambientBackgroundAnimations: {[profile.id]: layers}})
+  };
+  panel.dispatchEvent(new CustomEvent("maskyma:save-background-animations", {detail}));
+  await (detail.promise ?? commitProfileFlags(flags));
+  return true;
+}
 
 async function saveCategories(categories) {
-  state.categories = dedupeCategories(categories);
-  await game.user.setFlag(MODULE_ID, "categories", state.categories);
+  await commitProfileFlags({categories: dedupeCategories(categories)});
 }
 function getCategories() {
   const fromProfiles = getProfiles().flatMap(p => Array.isArray(p.categories) ? p.categories : []);
@@ -584,8 +680,7 @@ function canonicalCategory(value) {
   return getCategories().find(c => c.toLocaleLowerCase() === label.toLocaleLowerCase()) || label;
 }
 async function setActiveProfileId(profileId) {
-  state.activeProfileId = profileId || "";
-  await game.user.setFlag(MODULE_ID, "activeProfileId", state.activeProfileId);
+  await commitProfileFlags({activeProfileId: profileId || ""});
 }
 async function loadPersonalProfileData() {
   const storedProfiles = game.user.getFlag(MODULE_ID, "profiles");
@@ -611,10 +706,7 @@ function normalizeShortcutPages(value) {
   return pages;
 }
 async function saveShortcutPages(pages = state.shortcutPages) {
-  state.shortcutPages = normalizeShortcutPages(pages);
-  await game.user.setFlag(MODULE_ID, "shortcutPages", state.shortcutPages);
-  renderShortcutBar();
-  emitPublicHook("shortcutsChanged", { userId: game.user.id, pages: state.shortcutPages });
+  await commitProfileFlags({shortcutPages: normalizeShortcutPages(pages)});
 }
 function getShortcutPage() {
   return clamp(game.settings.get(MODULE_ID, "shortcutPage") || 1, 1, 10);
@@ -822,6 +914,10 @@ async function preloadImage(url) {
     img.src = url;
   });
   state.imageCache.set(url, promise);
+  const forget = () => {
+    if (state.imageCache.get(url) === promise) state.imageCache.delete(url);
+  };
+  promise.then(result => { if (!result.ok) forget(); }, forget);
   return promise;
 }
 
@@ -835,7 +931,6 @@ async function resolveImages(config, previous = {}) {
 
   const speakingResult = requestedSpeaking === requestedIdle ? idleResult : await preloadImage(requestedSpeaking);
   const speaking = speakingResult.ok ? requestedSpeaking : idle;
-  state.lastGoodImages.set(config.userId, { idle, speaking });
   return { idleImage: idle, speakingImage: speaking, speakingFallback: !speakingResult.ok };
 }
 
@@ -854,6 +949,7 @@ async function prepareAndAnnounceConfig() {
   // A token preload may finish after the GM enabled the narrator lock.
   if (narratorLocked() && raw.profileId !== getActiveProfile()?.id) return prepareAndAnnounceConfig();
   if (sourceProfile?.id !== getActiveProfile()?.id) return false;
+  state.lastGoodImages.set(game.user.id, {idle: prepared.idleImage, speaking: prepared.speakingImage});
   state.users.set(game.user.id, { ...previous, ...prepared, isSpeaking: state.speaking || state.previewSpeaking });
   markSync("syncing");
   game.socket.emit(SOCKET, { type: "config", config: raw });
@@ -917,10 +1013,20 @@ async function onSocket(message) {
       return !/[\u0000-\u001f]/.test(raw);
     };
     if (![message.config.idleImage, message.config.idle, message.config.speakingImage, typeof message.config.speaking === "string" ? message.config.speaking : ""].every(safeRemoteImage)) return;
-    const prepared = await prepareConfig({ ...message.config, userId: claimedUserId, name: claimedUser.name }, previous);
-    state.users.set(claimedUserId, { ...previous, ...prepared, name: claimedUser.name });
-    state.sync.peers.add(claimedUserId);
-    renderHUDWithGMCrossfade(claimedUserId, previous, prepared);
+    const request = {};
+    state.pendingPortraits.set(claimedUserId, request);
+    try {
+      const prepared = await prepareConfig({ ...message.config, userId: claimedUserId, name: claimedUser.name }, previous);
+      if (state.pendingPortraits.get(claimedUserId) !== request || !game.users.get(claimedUserId)?.active) return;
+      const latest = state.users.get(claimedUserId) ?? previous;
+      const next = { ...latest, ...prepared, name: claimedUser.name, isSpeaking: Boolean(latest.isSpeaking) };
+      state.lastGoodImages.set(claimedUserId, {idle: prepared.idleImage, speaking: prepared.speakingImage});
+      state.users.set(claimedUserId, next);
+      state.sync.peers.add(claimedUserId);
+      renderHUDWithGMCrossfade(claimedUserId, latest, next);
+    } finally {
+      if (state.pendingPortraits.get(claimedUserId) === request) state.pendingPortraits.delete(claimedUserId);
+    }
     markSync("ok");
     return;
   }
@@ -1003,7 +1109,8 @@ function profileAnimations(profile) {
 async function applyProfileAnimations(profile) {
   const animations = profileAnimations(profile);
   for (const [key, value] of Object.entries(animations)) {
-    if (game.settings.settings.has(`${MODULE_ID}.${key}`)) await game.settings.set(MODULE_ID, key, value);
+    if (!game.settings.settings.has(`${MODULE_ID}.${key}`)) continue;
+    if (game.settings.get(MODULE_ID, key) !== value) await game.settings.set(MODULE_ID, key, value);
   }
 }
 
@@ -1615,7 +1722,9 @@ function positionExpressionShortcuts() {
   fitHudElement(bar);
 }
 function renderExpressionShortcuts() {
-  renderExpressionBar({context:getExpressionContext(),state:expressionBarState,
+  const context = getExpressionContext();
+  prioritizeExpressions(context.expressions);
+  renderExpressionBar({context,state:expressionBarState,
     visible:Boolean(game.settings.get(MODULE_ID,"expressionBarVisible")),
     layout:game.settings.get(MODULE_ID,"shortcutBarLayout")==="vertical"?"vertical":"horizontal",
     size:clamp(game.settings.get(MODULE_ID,"shortcutBarSize")||58,36,100),gap:clamp(game.settings.get(MODULE_ID,"shortcutBarGap")||3,0,30),
@@ -1634,8 +1743,8 @@ function createShortcutBar() {
   document.body.appendChild(bar);
   renderShortcutBar();
 }
-// Localized renderer: behavior remains shared; only presentation markup is duplicated.
-function renderShortcutBarEN() {
+function renderShortcutBar() {
+  renderExpressionShortcuts();
   let bar = document.getElementById("rp-shortcuts");
   if (!game.settings.get(MODULE_ID, "shortcutBarVisible")) { bar?.remove(); return; }
   // Self-heal the shortcut bar if Foundry or another UI rebuild removed it.
@@ -1659,9 +1768,10 @@ function renderShortcutBarEN() {
     const active = Boolean(profile && !state.temporaryProfile && profile.id === getActiveProfileId());
     const img = profile?.idleImage || MYSTERY;
     const label = profile?.profileName || profile?.displayName || `Emplacement ${index + 1}`;
-    return `<button type="button" class="rp-shortcut-slot ${profile ? "filled" : "empty"} ${active ? "active" : ""}" data-shortcut-slot="${index + 1}" title="${esc(profile ? `${index + 1}. ${label}` : `${index + 1}. Drop a profile here`)}" draggable="${profile ? "true" : "false"}"><span class="rp-shortcut-number">${index + 1}</span>${profile ? `<img src="${esc(img)}" alt=""><span class="rp-shortcut-name">${esc(label)}</span>` : '<i class="fas fa-plus rp-shortcut-empty-icon"></i>'}</button>`;
+    return `<button type="button" class="rp-shortcut-slot ${profile ? "filled" : "empty"} ${active ? "active" : ""}" data-shortcut-slot="${index + 1}" title="${esc(profile ? `${index + 1}. ${label}` : `${index + 1}. ${L("Drop a profile here", "Déposer un profil ici")}`)}" draggable="${profile ? "true" : "false"}"><span class="rp-shortcut-number">${index + 1}</span>${profile ? `<img src="${esc(img)}" alt=""><span class="rp-shortcut-name">${esc(label)}</span>` : '<i class="fas fa-plus rp-shortcut-empty-icon"></i>'}</button>`;
   }).join("");
-  bar.innerHTML = `${placementMode ? '<button type="button" class="rp-drag-handle rp-shortcuts-drag" title="Move shortcut bar"><i class="fas fa-grip"></i></button>' : ''}<div class="rp-shortcut-slots">${slotsHtml}</div><div class="rp-shortcut-pages"><button type="button" data-shortcut-page="next" title="Next page (+1)"><i class="fas fa-caret-up"></i></button><span title="Shortcut page">${page}</span><button type="button" data-shortcut-page="prev" title="Previous page (-1)"><i class="fas fa-caret-down"></i></button></div>`;
+  const handle = placementMode ? `<button type="button" class="rp-drag-handle rp-shortcuts-drag" title="${L("Move shortcut bar", "Déplacer la barre de raccourcis")}"><i class="fas fa-grip"></i></button>` : "";
+  bar.innerHTML = `${handle}<div class="rp-shortcut-slots">${slotsHtml}</div><div class="rp-shortcut-pages"><button type="button" data-shortcut-page="next" title="${L("Next page (+1)", "Page suivante (+1)")}"><i class="fas fa-caret-up"></i></button><span title="${L("Shortcut page", "Page de raccourcis")}">${page}</span><button type="button" data-shortcut-page="prev" title="${L("Previous page (-1)", "Page précédente (-1)")}"><i class="fas fa-caret-down"></i></button></div>`;
   bar.onclick = async event => {
     const pageAction = event.target.closest("[data-shortcut-page]")?.dataset.shortcutPage;
     if (pageAction) {
@@ -1678,7 +1788,7 @@ function renderShortcutBarEN() {
     const slot = Number(slotEl.dataset.shortcutSlot);
     if (state.shortcutPages?.[page - 1]?.[slot - 1]) {
       await clearShortcutSlot(page, slot);
-      ui.notifications.info(`Shortcut ${slot} removed from page ${page}.`);
+      ui.notifications.info(L(`Shortcut ${slot} removed from page ${page}.`, `Raccourci ${slot} retiré de la page ${page}.`));
     }
   };
   bar.ondragstart = event => {
@@ -1702,74 +1812,6 @@ function renderShortcutBarEN() {
   if (placementMode) makeDraggable(bar, bar.querySelector(".rp-shortcuts-drag"), "shortcutCoords");
   applySavedPositions();
 }
-function renderShortcutBarFR() {
-  let bar = document.getElementById("rp-shortcuts");
-  if (!game.settings.get(MODULE_ID, "shortcutBarVisible")) { bar?.remove(); return; }
-  // Self-heal the shortcut bar if Foundry or another UI rebuild removed it.
-  // Do not call createShortcutBar() here to avoid recursive render calls.
-  if (!bar) {
-    bar = document.createElement("div");
-    bar.id = "rp-shortcuts";
-    document.body.appendChild(bar);
-  }
-  const page = getShortcutPage();
-  const layout = game.settings.get(MODULE_ID, "shortcutBarLayout") === "vertical" ? "vertical" : "horizontal";
-  const placementMode = Boolean(game.settings.get(MODULE_ID, "placementMode"));
-  const shortcutSize = clamp(game.settings.get(MODULE_ID, "shortcutBarSize") || 58, 36, 100);
-  const shortcutGap = clamp(game.settings.get(MODULE_ID, "shortcutBarGap") || 3, 0, 30);
-  bar.style.setProperty("--rp-shortcut-size", `${shortcutSize}px`);
-  bar.style.setProperty("--rp-shortcut-gap", `${shortcutGap}px`);
-  const slots = state.shortcutPages?.[page - 1] || Array(10).fill(null);
-  bar.className = `rp-shortcuts-${layout}${placementMode ? " rp-placement-mode" : ""}`;
-  const slotsHtml = slots.map((profileId, index) => {
-    const profile = profileId ? getProfiles().find(p => p.id === profileId) : null;
-    const active = Boolean(profile && !state.temporaryProfile && profile.id === getActiveProfileId());
-    const img = profile?.idleImage || MYSTERY;
-    const label = profile?.profileName || profile?.displayName || `Emplacement ${index + 1}`;
-    return `<button type="button" class="rp-shortcut-slot ${profile ? "filled" : "empty"} ${active ? "active" : ""}" data-shortcut-slot="${index + 1}" title="${esc(profile ? `${index + 1}. ${label}` : `${index + 1}. Déposer un profil ici`)}" draggable="${profile ? "true" : "false"}"><span class="rp-shortcut-number">${index + 1}</span>${profile ? `<img src="${esc(img)}" alt=""><span class="rp-shortcut-name">${esc(label)}</span>` : '<i class="fas fa-plus rp-shortcut-empty-icon"></i>'}</button>`;
-  }).join("");
-  bar.innerHTML = `${placementMode ? '<button type="button" class="rp-drag-handle rp-shortcuts-drag" title="Déplacer la barre de raccourcis"><i class="fas fa-grip"></i></button>' : ''}<div class="rp-shortcut-slots">${slotsHtml}</div><div class="rp-shortcut-pages"><button type="button" data-shortcut-page="next" title="Page suivante (+1)"><i class="fas fa-caret-up"></i></button><span title="Page de raccourcis">${page}</span><button type="button" data-shortcut-page="prev" title="Page précédente (-1)"><i class="fas fa-caret-down"></i></button></div>`;
-  bar.onclick = async event => {
-    const pageAction = event.target.closest("[data-shortcut-page]")?.dataset.shortcutPage;
-    if (pageAction) {
-      const next = pageAction === "prev" ? (page <= 1 ? 10 : page - 1) : (page >= 10 ? 1 : page + 1);
-      return setShortcutPage(next);
-    }
-    const slot = Number(event.target.closest("[data-shortcut-slot]")?.dataset.shortcutSlot || 0);
-    if (slot) return activateShortcutSlot(slot, page, { notify: false });
-  };
-  bar.oncontextmenu = async event => {
-    const slotEl = event.target.closest("[data-shortcut-slot]");
-    if (!slotEl) return;
-    event.preventDefault();
-    const slot = Number(slotEl.dataset.shortcutSlot);
-    if (state.shortcutPages?.[page - 1]?.[slot - 1]) {
-      await clearShortcutSlot(page, slot);
-      ui.notifications.info(`Raccourci ${slot} retiré de la page ${page}.`);
-    }
-  };
-  bar.ondragstart = event => {
-    const slotEl = event.target.closest("[data-shortcut-slot].filled");
-    if (!slotEl) return;
-    const payload = { type: "MaskymaShortcut", profileId: state.shortcutPages?.[page - 1]?.[Number(slotEl.dataset.shortcutSlot) - 1], page, slot: Number(slotEl.dataset.shortcutSlot) };
-    event.dataTransfer?.setData("text/plain", JSON.stringify(payload));
-    event.dataTransfer.effectAllowed = "move";
-  };
-  bar.ondragover = event => { if (event.target.closest("[data-shortcut-slot]")) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } };
-  bar.ondrop = async event => {
-    const target = event.target.closest("[data-shortcut-slot]");
-    if (!target) return;
-    event.preventDefault();
-    let payload = null;
-    try { payload = JSON.parse(event.dataTransfer?.getData("text/plain") || "null"); } catch {}
-    const slot = Number(target.dataset.shortcutSlot);
-    if (payload?.type === "MaskymaProfile" && payload.profileId) return assignShortcutSlot(page, slot, payload.profileId);
-    if (payload?.type === "MaskymaShortcut" && payload.profileId) return moveShortcutSlot(payload.page, payload.slot, page, slot);
-  };
-  if (placementMode) makeDraggable(bar, bar.querySelector(".rp-shortcuts-drag"), "shortcutCoords");
-  applySavedPositions();
-}
-function renderShortcutBar(...args) { renderExpressionShortcuts(); return (CURRENT_LANGUAGE === "fr" ? renderShortcutBarFR : renderShortcutBarEN)(...args); }
 async function togglePlacementMode() {
   const next = !Boolean(game.settings.get(MODULE_ID, "placementMode"));
   await game.settings.set(MODULE_ID, "placementMode", next);
@@ -1817,53 +1859,7 @@ function showProfilesMenuEN() {
     <div class="rp-library-subtitle rp-library-current-title"><button type="button" class="rp-library-collapse" data-collapse-target="profiles" aria-expanded="true" title="Collapse profiles"><i class="fas fa-chevron-down"></i></button><span data-library-current-title>All profiles</span> <small>— drag and drop to reorder</small></div><div class="rp-library-grid" data-library-section="profiles">${profiles.map(p => profileCardHTML(p, active?.id)).join("")}</div>
     </div>
     <div class="rp-library-footer"><button data-action="new"><i class="fas fa-plus"></i> New</button>${game.user.isGM && state.temporaryProfile ? '<button data-action="save-temp"><i class="fas fa-floppy-disk"></i> Save temporary avatar</button>' : ""}<button data-action="export"><i class="fas fa-file-export"></i> Export</button><button data-action="import"><i class="fas fa-file-import"></i> Import</button><input data-import-file type="file" accept="application/json,.json" hidden></div>`;
-  const applyFilter = () => {
-    const q = (menu.querySelector("[data-library-search]")?.value || "").trim().toLowerCase();
-    const category = menu.querySelector("[data-library-category]")?.value || "";
-    const title = menu.querySelector("[data-library-current-title]");
-    if (title) title.textContent = category || "All profiles";
-    for (const card of menu.querySelectorAll(".rp-library-grid [data-profile-card]")) {
-      const p = getProfiles().find(x => x.id === card.dataset.profileCard);
-      const okQ = !q || (card.dataset.search || "").includes(q);
-      const okCat = !category || (Array.isArray(p?.categories) && p.categories.includes(category));
-      card.hidden = !(okQ && okCat);
-    }
-  };
-  menu.querySelector("[data-library-search]").addEventListener("input", applyFilter);
-  menu.querySelector("[data-library-category]").addEventListener("change", applyFilter);
-  menu.addEventListener("click", async event => {
-    const profile = event.target.closest("[data-profile-id]")?.dataset.profileId;
-    const actionEl = event.target.closest("[data-action]");
-    const action = actionEl?.dataset.action;
-    const id = actionEl?.dataset.id;
-    const collapse = event.target.closest("[data-collapse-target]");
-    if (collapse) {
-      const target = collapse.dataset.collapseTarget;
-      const section = menu.querySelector(`[data-library-section="${target}"]`);
-      const collapsed = !section?.classList.contains("rp-collapsed");
-      section?.classList.toggle("rp-collapsed", collapsed);
-      collapse.setAttribute("aria-expanded", String(!collapsed));
-      collapse.querySelector("i")?.classList.toggle("fa-chevron-down", !collapsed);
-      collapse.querySelector("i")?.classList.toggle("fa-chevron-right", collapsed);
-      collapse.title = collapsed ? "Expand this section" : "Collapse this section";
-      return;
-    }
-    if (profile) return activateProfile(profile);
-    if (action === "close") return closeProfilesMenu();
-    if (action === "new") return showConfigPanel("", null, null, null, {newProfile:true});
-    if (action === "save-temp") return saveTemporaryAsProfile();
-    if (action === "export") return exportProfileLibrary();
-    if (action === "import") return menu.querySelector("[data-import-file]").click();
-  });
-  menu.querySelector("[data-import-file]").addEventListener("change", async e => { const file=e.target.files?.[0]; if (file) await importProfileLibrary(file); });
-  let draggedId = null;
-  menu.addEventListener("dragstart", e => { const card=e.target.closest("[data-profile-card]"); if (!card) return; const profileId=card.dataset.profileCard; e.dataTransfer?.setData("text/plain", JSON.stringify({ type: "MaskymaProfile", profileId })); e.dataTransfer.effectAllowed="copyMove"; if (card.closest(".rp-library-grid")) draggedId=profileId; card.classList.add("dragging"); });
-  menu.addEventListener("dragend", e => { e.target.closest("[data-profile-card]")?.classList.remove("dragging"); draggedId=null; });
-  menu.addEventListener("dragover", e => { if (draggedId && e.target.closest('.rp-library-grid')) e.preventDefault(); });
-  menu.addEventListener("drop", async e => { const target=e.target.closest('.rp-library-grid [data-profile-card]'); if (!draggedId || !target || target.dataset.profileCard===draggedId) return; e.preventDefault(); const ordered=[...getProfiles()].sort(profileSort); const from=ordered.findIndex(p=>p.id===draggedId), to=ordered.findIndex(p=>p.id===target.dataset.profileCard); const [moved]=ordered.splice(from,1); ordered.splice(to,0,moved); ordered.forEach((p,i)=>p.order=i); await saveProfiles(ordered); showProfilesMenu(); });
-  document.body.appendChild(menu);
-  applySavedWindowSize(menu, "profilesWindowSize", { minWidth: 430, minHeight: 360 });
-  makeResizableWindow(menu, menu.querySelector(".rp-resize-handle"), "profilesWindowSize", { minWidth: 430, minHeight: 360 });
+  mountProfileLibrary(menu);
 }
 function showProfilesMenuFR() {
   // Only one Maskyma management window may be open at a time.
@@ -1881,11 +1877,15 @@ function showProfilesMenuFR() {
     <div class="rp-library-subtitle rp-library-current-title"><button type="button" class="rp-library-collapse" data-collapse-target="profiles" aria-expanded="true" title="Replier les profils"><i class="fas fa-chevron-down"></i></button><span data-library-current-title>Tous les profils</span> <small>— glisser-déposer pour réordonner</small></div><div class="rp-library-grid" data-library-section="profiles">${profiles.map(p => profileCardHTML(p, active?.id)).join("")}</div>
     </div>
     <div class="rp-library-footer"><button data-action="new"><i class="fas fa-plus"></i> Nouveau</button>${game.user.isGM && state.temporaryProfile ? '<button data-action="save-temp"><i class="fas fa-floppy-disk"></i> Enregistrer l’avatar temporaire</button>' : ""}<button data-action="export"><i class="fas fa-file-export"></i> Exporter</button><button data-action="import"><i class="fas fa-file-import"></i> Importer</button><input data-import-file type="file" accept="application/json,.json" hidden></div>`;
+  mountProfileLibrary(menu);
+}
+
+function mountProfileLibrary(menu) {
   const applyFilter = () => {
     const q = (menu.querySelector("[data-library-search]")?.value || "").trim().toLowerCase();
     const category = menu.querySelector("[data-library-category]")?.value || "";
     const title = menu.querySelector("[data-library-current-title]");
-    if (title) title.textContent = category || "Tous les profils";
+    if (title) title.textContent = category || L("All profiles", "Tous les profils");
     for (const card of menu.querySelectorAll(".rp-library-grid [data-profile-card]")) {
       const p = getProfiles().find(x => x.id === card.dataset.profileCard);
       const okQ = !q || (card.dataset.search || "").includes(q);
@@ -1899,7 +1899,6 @@ function showProfilesMenuFR() {
     const profile = event.target.closest("[data-profile-id]")?.dataset.profileId;
     const actionEl = event.target.closest("[data-action]");
     const action = actionEl?.dataset.action;
-    const id = actionEl?.dataset.id;
     const collapse = event.target.closest("[data-collapse-target]");
     if (collapse) {
       const target = collapse.dataset.collapseTarget;
@@ -1909,7 +1908,7 @@ function showProfilesMenuFR() {
       collapse.setAttribute("aria-expanded", String(!collapsed));
       collapse.querySelector("i")?.classList.toggle("fa-chevron-down", !collapsed);
       collapse.querySelector("i")?.classList.toggle("fa-chevron-right", collapsed);
-      collapse.title = collapsed ? "Déplier cette section" : "Replier cette section";
+      collapse.title = collapsed ? L("Expand this section", "Déplier cette section") : L("Collapse this section", "Replier cette section");
       return;
     }
     if (profile) return activateProfile(profile);
@@ -1919,15 +1918,47 @@ function showProfilesMenuFR() {
     if (action === "export") return exportProfileLibrary();
     if (action === "import") return menu.querySelector("[data-import-file]").click();
   });
-  menu.querySelector("[data-import-file]").addEventListener("change", async e => { const file=e.target.files?.[0]; if (file) await importProfileLibrary(file); });
-  let draggedId = null;
-  menu.addEventListener("dragstart", e => { const card=e.target.closest("[data-profile-card]"); if (!card) return; const profileId=card.dataset.profileCard; e.dataTransfer?.setData("text/plain", JSON.stringify({ type: "MaskymaProfile", profileId })); e.dataTransfer.effectAllowed="copyMove"; if (card.closest(".rp-library-grid")) draggedId=profileId; card.classList.add("dragging"); });
-  menu.addEventListener("dragend", e => { e.target.closest("[data-profile-card]")?.classList.remove("dragging"); draggedId=null; });
-  menu.addEventListener("dragover", e => { if (draggedId && e.target.closest('.rp-library-grid')) e.preventDefault(); });
-  menu.addEventListener("drop", async e => { const target=e.target.closest('.rp-library-grid [data-profile-card]'); if (!draggedId || !target || target.dataset.profileCard===draggedId) return; e.preventDefault(); const ordered=[...getProfiles()].sort(profileSort); const from=ordered.findIndex(p=>p.id===draggedId), to=ordered.findIndex(p=>p.id===target.dataset.profileCard); const [moved]=ordered.splice(from,1); ordered.splice(to,0,moved); ordered.forEach((p,i)=>p.order=i); await saveProfiles(ordered); showProfilesMenu(); });
+  menu.querySelector("[data-import-file]").addEventListener("change", async event => {
+    const file = event.target.files?.[0];
+    if (file) await importProfileLibrary(file);
+  });
+  bindLibraryDrag(menu);
   document.body.appendChild(menu);
   applySavedWindowSize(menu, "profilesWindowSize", { minWidth: 430, minHeight: 360 });
   makeResizableWindow(menu, menu.querySelector(".rp-resize-handle"), "profilesWindowSize", { minWidth: 430, minHeight: 360 });
+}
+
+function bindLibraryDrag(menu) {
+  let draggedId = null;
+  menu.addEventListener("dragstart", event => {
+    const card = event.target.closest("[data-profile-card]");
+    if (!card) return;
+    const profileId = card.dataset.profileCard;
+    event.dataTransfer?.setData("text/plain", JSON.stringify({ type: "MaskymaProfile", profileId }));
+    event.dataTransfer.effectAllowed = "copyMove";
+    // Favorites can be dragged to shortcuts without reordering the library.
+    if (card.closest(".rp-library-grid")) draggedId = profileId;
+    card.classList.add("dragging");
+  });
+  menu.addEventListener("dragend", event => {
+    event.target.closest("[data-profile-card]")?.classList.remove("dragging");
+    draggedId = null;
+  });
+  menu.addEventListener("dragover", event => {
+    if (draggedId && event.target.closest(".rp-library-grid")) event.preventDefault();
+  });
+  menu.addEventListener("drop", async event => {
+    const target = event.target.closest(".rp-library-grid [data-profile-card]");
+    if (!draggedId || !target || target.dataset.profileCard === draggedId) return;
+    event.preventDefault();
+    const ordered = [...getProfiles()].sort(profileSort);
+    const from = ordered.findIndex(p => p.id === draggedId);
+    const to = ordered.findIndex(p => p.id === target.dataset.profileCard);
+    const [moved] = ordered.splice(from, 1);
+    ordered.splice(to, 0, moved);
+    await saveProfiles(ordered.map((profile, order) => ({...profile, order})));
+    showProfilesMenu();
+  });
 }
 async function showProfilesMenu(...args) { const current = document.getElementById("rp-config"); if (current?.maskymaConfirmDiscard && !await current.maskymaConfirmDiscard()) return; return (CURRENT_LANGUAGE === "fr" ? showProfilesMenuFR : showProfilesMenuEN)(...args); }
 async function duplicateProfile(id) {
@@ -1941,18 +1972,27 @@ async function duplicateProfile(id) {
 async function saveTemporaryAsProfile() {
   if (!game.user.isGM || !state.temporaryProfile) return false;
   const t=state.temporaryProfile; const profile={...structuredClone(t), id:uid(), profileName:String(t.displayName || L("NPC", "PNJ")), temporary:false, speakingImage:t.idleImage, categories:[], libraryFavorite:false, favoriteSlot:0, isNarrator:false, order:getProfiles().length};
-  if (CURRENT_LANGUAGE === "fr") { await saveProfiles([...getProfiles(), profile]); ui.notifications.info(`Avatar temporaire enregistré : ${profile.profileName}`); showProfilesMenu(); return true; } else { await saveProfiles([...getProfiles(), profile]); ui.notifications.info(`Temporary avatar saved: ${profile.profileName}`); showProfilesMenu(); return true; }
+  await saveProfiles([...getProfiles(), profile]);
+  ui.notifications.info(L(`Temporary avatar saved: ${profile.profileName}`, `Avatar temporaire enregistré : ${profile.profileName}`));
+  showProfilesMenu();
+  return true;
 }
-// Localized renderer: behavior remains shared; only presentation markup is duplicated.
-function exportProfileLibraryEN() {
-  const payload={schema:1,module:MODULE_ID,version:getModuleVersion(),exportedAt:new Date().toISOString(),profiles:getProfiles(),categories:getCategories()};
-  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}); const url=URL.createObjectURL(blob); const a=document.createElement("a"); a.href=url; a.download=`maskyma-${game.user.name.replace(/[^a-z0-9_-]+/gi,"-")}.json`; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000); ui.notifications.info("Maskyma library exported.");
+
+// Profile library files (schema 1)
+function exportProfileLibrary() {
+  const payload = {
+    schema: 1, module: MODULE_ID, version: getModuleVersion(), exportedAt: new Date().toISOString(),
+    profiles: getProfiles(), categories: getCategories()
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type: "application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `maskyma-${game.user.name.replace(/[^a-z0-9_-]+/gi, "-")}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  ui.notifications.info(L("Maskyma library exported.", "Bibliothèque Maskyma exportée."));
 }
-function exportProfileLibraryFR() {
-  const payload={schema:1,module:MODULE_ID,version:getModuleVersion(),exportedAt:new Date().toISOString(),profiles:getProfiles(),categories:getCategories()};
-  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}); const url=URL.createObjectURL(blob); const a=document.createElement("a"); a.href=url; a.download=`maskyma-${game.user.name.replace(/[^a-z0-9_-]+/gi,"-")}.json`; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000); ui.notifications.info("Bibliothèque Maskyma exportée.");
-}
-function exportProfileLibrary(...args) { return (CURRENT_LANGUAGE === "fr" ? exportProfileLibraryFR : exportProfileLibraryEN)(...args); }
 function sanitizeImportedAnimations(value) {
   const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
   const clean = {};
@@ -1969,7 +2009,7 @@ function sanitizeImportedAnimations(value) {
 function sanitizeImportedProfile(value, order, usedIds) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   let id = sanitizeSocketText(value.id, 128).trim();
-  if (!id || usedIds.has(id)) id = uid();
+  if (!id || usedIds.has(id) || id.includes(".") || id.startsWith("-=") || ["__proto__", "prototype", "constructor", TEMPORARY_TEMPLATE_ID].includes(id)) id = uid();
   usedIds.add(id);
   const profileName = sanitizeSocketText(value.profileName || value.displayName, 120).trim();
   if (!profileName) return null;
@@ -1982,22 +2022,28 @@ function sanitizeImportedProfile(value, order, usedIds) {
     haloColor: validHex(value.haloColor) ? String(value.haloColor).toLowerCase() : defaultHaloColor(),
     haloIntensity: normalizeHaloIntensity(value.haloIntensity), haloSize: normalizeHaloSize(value.haloSize),
     categories, libraryFavorite: Boolean(value.libraryFavorite), order,
+    ...(value.libraryFraming && typeof value.libraryFraming === "object" ? {libraryFraming: libraryFraming(value)} : {}),
     favoriteSlot: clamp(value.favoriteSlot || 0, 0, 100), isNarrator: false,
     animations: sanitizeImportedAnimations(value.animations)
   };
 }
-// Localized renderer: behavior remains shared; only presentation markup is duplicated.
-async function importProfileLibraryEN(file) {
+async function importProfileLibrary(file = undefined) {
+  const tooLarge = L("Maskyma file is too large", "Fichier Maskyma trop volumineux");
+  const invalid = L("Invalid Maskyma format", "Format Maskyma invalide");
   try {
-    if (!file || Number(file.size || 0) > 2 * 1024 * 1024) throw new Error("Maskyma file is too large");
+    if (!file || Number(file.size || 0) > 2 * 1024 * 1024) throw new Error(tooLarge);
     const data = JSON.parse(await file.text());
-    if (!data || typeof data !== "object" || Array.isArray(data) || !Array.isArray(data.profiles)) throw new Error("Invalid Maskyma format");
-    if (data.schema != null && Number(data.schema) !== 1) throw new Error("Invalid Maskyma format");
-    if (data.module != null && data.module !== MODULE_ID) throw new Error("Invalid Maskyma format");
-    if (data.profiles.length > 500) throw new Error("Maskyma file is too large");
+    if (!data || typeof data !== "object" || Array.isArray(data) || !Array.isArray(data.profiles)) throw new Error(invalid);
+    if (data.schema != null && Number(data.schema) !== 1) throw new Error(invalid);
+    if (data.module != null && data.module !== MODULE_ID) throw new Error(invalid);
+    if (data.profiles.length > 500) throw new Error(tooLarge);
     const existing = [...getProfiles()];
     const usedIds = new Set(existing.map(p => p.id));
-    const pairs = data.profiles.map((p,i)=>({old:p.id, profile:sanitizeImportedProfile(p,existing.length+i,usedIds)})).filter(x=>x.profile);
+    // Resolve parent links only after all imported IDs have been assigned.
+    const pairs = data.profiles.map((p, i) => ({
+      old: p.id,
+      profile: sanitizeImportedProfile(p, existing.length + i, usedIds)
+    })).filter(x => x.profile);
     const imported = pairs.map(x=>x.profile);
     const ids = new Map(pairs.map(x=>[x.old,x.profile.id]));
     for (const profile of imported) {
@@ -2005,70 +2051,60 @@ async function importProfileLibraryEN(file) {
       if (!imported.some(p=>p.id===profile.parentProfileId && !p.parentProfileId)) profile.parentProfileId = "";
     }
     const importedCategories = (Array.isArray(data.categories) ? data.categories : []).slice(0, 200).map(v => canonicalCategory(sanitizeSocketText(v, 80))).filter(Boolean);
-    await saveProfiles([...existing, ...imported]);
-    await saveCategories(dedupeCategories([...getCategories(), ...importedCategories]));
-    ui.notifications.info(`${imported.length} profile(s) imported.`);
+    const categories = dedupeCategories([...getCategories(), ...imported.flatMap(p => p.categories), ...importedCategories]);
+    await saveProfiles([...existing, ...imported], {categories});
+    ui.notifications.info(L(`${imported.length} profile(s) imported.`, `${imported.length} profil(s) importé(s).`));
     showProfilesMenu();
     return true;
   } catch(err) {
     console.error(`${MODULE_ID} | import`, err);
-    ui.notifications.error("Unable to import this Maskyma file.");
+    ui.notifications.error(L("Unable to import this Maskyma file.", "Impossible d’importer ce fichier Maskyma."));
     return false;
   }
 }
-async function importProfileLibraryFR(file) {
-  try {
-    if (!file || Number(file.size || 0) > 2 * 1024 * 1024) throw new Error("Fichier Maskyma trop volumineux");
-    const data = JSON.parse(await file.text());
-    if (!data || typeof data !== "object" || Array.isArray(data) || !Array.isArray(data.profiles)) throw new Error("Format Maskyma invalide");
-    if (data.schema != null && Number(data.schema) !== 1) throw new Error("Format Maskyma invalide");
-    if (data.module != null && data.module !== MODULE_ID) throw new Error("Format Maskyma invalide");
-    if (data.profiles.length > 500) throw new Error("Fichier Maskyma trop volumineux");
-    const existing = [...getProfiles()];
-    const usedIds = new Set(existing.map(p => p.id));
-    const pairs = data.profiles.map((p,i)=>({old:p.id, profile:sanitizeImportedProfile(p,existing.length+i,usedIds)})).filter(x=>x.profile);
-    const imported = pairs.map(x=>x.profile);
-    const ids = new Map(pairs.map(x=>[x.old,x.profile.id]));
-    for (const profile of imported) {
-      profile.parentProfileId = ids.get(profile.parentProfileId) || "";
-      if (!imported.some(p=>p.id===profile.parentProfileId && !p.parentProfileId)) profile.parentProfileId = "";
-    }
-    const importedCategories = (Array.isArray(data.categories) ? data.categories : []).slice(0, 200).map(v => canonicalCategory(sanitizeSocketText(v, 80))).filter(Boolean);
-    await saveProfiles([...existing, ...imported]);
-    await saveCategories(dedupeCategories([...getCategories(), ...importedCategories]));
-    ui.notifications.info(`${imported.length} profil(s) importé(s).`);
-    showProfilesMenu();
-    return true;
-  } catch(err) {
-    console.error(`${MODULE_ID} | import`, err);
-    ui.notifications.error("Impossible d’importer ce fichier Maskyma.");
-    return false;
-  }
-}
-async function importProfileLibrary(...args) { return await (CURRENT_LANGUAGE === "fr" ? importProfileLibraryFR : importProfileLibraryEN)(...args); }
 
 async function toggleMicrophone({ silent = false } = {}) {
-  return state.stream ? disableMicrophone({ silent }) : enableMicrophone({ silent });
+  return state.stream || state.microphoneRequest ? disableMicrophone({ silent }) : enableMicrophone({ silent });
 }
 async function enableMicrophone({ silent = false } = {}) {
+  const revision = ++state.microphoneRevision;
   await game.settings.set(MODULE_ID, "microphoneEnabled", true);
+  if (revision !== state.microphoneRevision || state.destroyed) return false;
   return startMicrophone({ silent });
 }
 async function disableMicrophone({ silent = false } = {}) {
-  await game.settings.set(MODULE_ID, "microphoneEnabled", false);
   stopMicrophone(!silent);
+  await game.settings.set(MODULE_ID, "microphoneEnabled", false);
   return true;
 }
 async function startMicrophone({ silent = false } = {}) {
+  if (state.destroyed) return false;
+  if (state.microphoneRequest) return state.microphoneRequest.promise;
   if (state.stream) return true;
+  const request = {};
+  state.microphoneRequest = request;
+  request.promise = openMicrophone(request, silent).finally(() => {
+    if (state.microphoneRequest === request) state.microphoneRequest = null;
+  });
+  return request.promise;
+}
+
+async function openMicrophone(request, silent) {
   try {
-    state.stream = await navigator.mediaDevices.getUserMedia({
+    const stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
       video: false
     });
+    // Permission may arrive after Stop, or after a newer request has started.
+    if (state.microphoneRequest !== request) {
+      stream.getTracks().forEach(track => track.stop());
+      return false;
+    }
+    state.stream = stream;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     state.context = new AudioCtx();
     await state.context.resume();
+    if (state.microphoneRequest !== request) return false;
     const source = state.context.createMediaStreamSource(state.stream);
     state.gain = state.context.createGain();
     state.gain.gain.value = 1;
@@ -2086,13 +2122,16 @@ async function startMicrophone({ silent = false } = {}) {
     emitPublicHook("microphoneChanged", { userId: game.user.id, enabled: true });
     return true;
   } catch (error) {
-    console.error(`${MODULE_ID} | microphone`, error);
+    if (state.microphoneRequest !== request) return false;
+    console.error(`${MODULE_ID} | microphone`, error?.name);
     stopMicrophone(false);
     if (!silent) ui.notifications.error(L("Unable to access the microphone.", "Impossible d’accéder au microphone."));
     return false;
   }
 }
 function stopMicrophone(show = true) {
+  state.microphoneRevision++;
+  state.microphoneRequest = null;
   if (state.raf) cancelAnimationFrame(state.raf);
   state.raf = null;
   state.stream?.getTracks().forEach(track => track.stop());
@@ -2100,6 +2139,7 @@ function stopMicrophone(show = true) {
   state.stream = null;
   state.context = null;
   state.analyser = null;
+  state.voiceSamples = null;
   state.gain = null;
   setSpeaking(false);
   updateControlButton(false);
@@ -2124,12 +2164,17 @@ function effectiveSensitivity() {
     : Number(game.settings.get(MODULE_ID, "sensitivity") ?? 75);
 }
 function voiceThreshold(percent = effectiveSensitivity(), noiseFloor = state.noiseFloor) {
-  const p = sensitivityParams(percent);
-  return Math.max(p.base, noiseFloor * p.noiseMultiplier + p.noiseMargin);
+  return thresholdForNoise(sensitivityParams(percent), noiseFloor);
+}
+function thresholdForNoise(params, noiseFloor) {
+  return Math.max(params.base, noiseFloor * params.noiseMultiplier + params.noiseMargin);
 }
 function detectVoice() {
   if (!state.analyser) return;
-  const samples = new Float32Array(state.analyser.fftSize);
+  if (state.voiceSamples?.length !== state.analyser.fftSize) {
+    state.voiceSamples = new Float32Array(state.analyser.fftSize);
+  }
+  const samples = state.voiceSamples;
   state.analyser.getFloatTimeDomainData(samples);
   let sum = 0, peak = 0;
   for (const sample of samples) {
@@ -2142,13 +2187,13 @@ function detectVoice() {
   state.lastLevel = level;
   const sensitivity = effectiveSensitivity();
   const params = sensitivityParams(sensitivity);
-  const provisional = voiceThreshold(sensitivity, state.noiseFloor);
+  const provisional = thresholdForNoise(params, state.noiseFloor);
   // Learn ambient sound only while clearly below the current speech threshold.
   if (!state.speaking && level < provisional * 0.72) {
     const learningRate = 0.008 + (1 - params.sensitivity) * 0.012;
     state.noiseFloor = state.noiseFloor * (1 - learningRate) + level * learningRate;
   }
-  const threshold = voiceThreshold(sensitivity, state.noiseFloor);
+  const threshold = thresholdForNoise(params, state.noiseFloor);
   state.lastThreshold = threshold;
   const release = threshold * 0.68;
   const now = performance.now();
@@ -2191,10 +2236,11 @@ function meterPercent(value) {
 }
 function updateMeter(level, threshold) {
   const fill = document.querySelector("#rp-meter-fill");
+  if (!fill) return;
   const marker = document.querySelector("#rp-meter-threshold");
+  if (!marker) return;
   const value = document.querySelector("#rp-meter-value");
   const thresholdValue = document.querySelector("#rp-meter-threshold-value");
-  if (!fill || !marker) return;
   fill.style.width = `${meterPercent(level)}%`;
   marker.style.left = `${meterPercent(threshold)}%`;
   if (value) value.textContent = Number(level || 0).toFixed(4);
@@ -2320,7 +2366,17 @@ function makeDraggable(element, handle, settingKey, tracked = true) {
     handle.removeEventListener("pointercancel", onPointerUp);
   };
   cleanup.owner = element;
-  if(tracked)state.dragCleanup.push(cleanup);
+  if (tracked) {
+    // Rebuilding a bar can replace its handle without removing the owning element.
+    cleanup.handle = handle;
+    for (let i = state.dragCleanup.length - 1; i >= 0; i--) {
+      const previous = state.dragCleanup[i];
+      if (previous.handle?.isConnected !== false) continue;
+      previous();
+      state.dragCleanup.splice(i, 1);
+    }
+    state.dragCleanup.push(cleanup);
+  }
   return cleanup;
 }
 function cleanupDragging(preserveWindows = false) {
@@ -2763,6 +2819,89 @@ function bindTokenSelectionUI(panel) {
   });
 }
 
+function bindProfileImageThumbs(panel, fields) {
+  // Miniatures locales des URL : mises à jour à la saisie et au changement de profil.
+  // Aucune sauvegarde, aucun message réseau et aucun changement des images du HUD.
+  const refreshImageUrlThumbs = () => {
+    for (const name of ["idleImage", "speakingImage"]) {
+      const input = fields[name];
+      const thumb = panel.querySelector(`[data-image-thumb="${name}"]`);
+      const img = thumb?.querySelector("img");
+      if (!input || !thumb || !img) continue;
+      const raw = input.value.trim();
+      const safe = raw ? sanitizePortraitSource(raw) : "";
+      thumb.classList.toggle("rp-image-url-thumb-empty", !safe);
+      img.hidden = !safe;
+      if (safe) {
+        if (img.getAttribute("src") !== safe) img.setAttribute("src", safe);
+      } else img.removeAttribute("src");
+    }
+  };
+  for (const name of ["idleImage", "speakingImage"]) {
+    fields[name]?.addEventListener("input", refreshImageUrlThumbs);
+    fields[name]?.addEventListener("change", refreshImageUrlThumbs);
+  }
+  panel.querySelector(".rp-profile-editor")?.addEventListener("rp-profile-animation-values-loaded", refreshImageUrlThumbs);
+  refreshImageUrlThumbs();
+}
+
+function bindProfileFilters(panel, fields) {
+  const configSearch = panel.querySelector("[data-config-profile-search]");
+  const configCategory = panel.querySelector("[data-config-profile-category]");
+  const applyConfigProfileFilter = () => {
+    const q = (configSearch?.value || "").trim().toLowerCase();
+    const category = configCategory?.value || "";
+    let visible = 0;
+    for (const button of panel.querySelectorAll("[data-edit-id]")) {
+      const p = getProfiles().find(profile => profile.id === button.dataset.editId);
+      const okQ = !q || (button.dataset.profileSearch || "").includes(q);
+      const okCat = !category || (Array.isArray(p?.categories) && p.categories.some(c => c.toLocaleLowerCase() === category.toLocaleLowerCase()));
+      button.hidden = !(okQ && okCat);
+      if (!button.hidden) visible++;
+    }
+    const count = panel.querySelector("[data-config-profile-count]");
+    if (count) {
+      const total = editorProfiles().length;
+      count.textContent = L(
+        `${total} profile${total !== 1 ? "s" : ""} — ${visible} shown`,
+        `${total} profil${total > 1 ? "s" : ""} — ${visible} affiché${visible > 1 ? "s" : ""}`
+      );
+    }
+  };
+  configSearch?.addEventListener("input", applyConfigProfileFilter);
+  configCategory?.addEventListener("change", applyConfigProfileFilter);
+
+  const refreshProfileSearchMetadata = () => {
+    for (const button of panel.querySelectorAll("[data-edit-id]")) {
+      const p = getProfiles().find(profile => profile.id === button.dataset.editId);
+      if (!p) continue;
+      button.dataset.profileSearch = `${p.profileName || ""} ${p.displayName || ""} ${(p.categories || []).join(" ")}`.toLowerCase();
+    }
+  };
+  const renderCategoryManager = () => {
+    const wrap = panel.querySelector("[data-category-manager]");
+    if (!wrap) return;
+    const items = getCategories();
+    wrap.innerHTML = items.length ? items.map(c => `<div class="rp-category-manager-row" data-category-row="${esc(c)}"><input type="text" value="${esc(c)}" aria-label="${L("Category name", "Nom de la catégorie")} ${esc(c)}"><button type="button" data-action="renameCategory" data-category="${esc(c)}" title="${L("Rename", "Renommer")}"><i class="fas fa-pen"></i></button><button type="button" data-action="deleteCategory" data-category="${esc(c)}" title="${L("Delete", "Supprimer")}"><i class="fas fa-trash"></i></button></div>`).join("") : `<span class="rp-category-empty">${L("No categories created.", "Aucune catégorie créée.")}</span>`;
+  };
+  const refreshCategoryControls = () => {
+    const items = getCategories();
+    const selectedCategory = fields.categorySelect.value;
+    const filterCategory = configCategory?.value || "";
+    fields.categorySelect.innerHTML = `<option value="">${L("Choose an existing category…", "Choisir une catégorie existante…")}</option>${items.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}`;
+    if (selectedCategory && items.some(c => categoryKey(c) === categoryKey(selectedCategory))) fields.categorySelect.value = items.find(c => categoryKey(c) === categoryKey(selectedCategory));
+    if (configCategory) {
+      configCategory.innerHTML = `<option value="">${L("All categories", "Toutes les catégories")}</option>${items.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}`;
+      if (filterCategory && items.some(c => categoryKey(c) === categoryKey(filterCategory))) configCategory.value = items.find(c => categoryKey(c) === categoryKey(filterCategory));
+    }
+    renderCategoryManager();
+    refreshProfileSearchMetadata();
+    applyConfigProfileFilter();
+  };
+  renderCategoryManager();
+  return { configSearch, configCategory, applyConfigProfileFilter, refreshCategoryControls };
+}
+
 function showConfigPanelEN(initialProfileId = "", profileScrollTop = null, editorScrollTop = null, systemScrollTop = null, {newProfile = false} = {}) {
   // Close the profile library before opening configuration.
   closeProfilesMenu();
@@ -2882,29 +3021,7 @@ function showConfigPanelEN(initialProfileId = "", profileScrollTop = null, edito
     id: panel.querySelector('[name="id"]'), profileName: panel.querySelector('[name="profileName"]'), displayName: panel.querySelector('[name="displayName"]'),
     idleImage: panel.querySelector('[name="idleImage"]'), speakingImage: panel.querySelector('[name="speakingImage"]'), haloColor: panel.querySelector('[name="profileHaloColor"]'), haloPicker: panel.querySelector('[name="profileHaloPicker"]'), haloIntensity: panel.querySelector('[name="profileHaloIntensity"]'), haloSize: panel.querySelector('[name="profileHaloSize"]'), categorySelect: panel.querySelector('[name="categorySelect"]'), newCategory: panel.querySelector('[name="newCategory"]'), libraryFavorite: panel.querySelector('[name="libraryFavorite"]'), favoriteSlot: panel.querySelector('[name="favoriteSlot"]'), isNarrator: panel.querySelector('[name="isNarrator"]')
   };
-  // Miniatures locales des URL : mises à jour à la saisie et au changement de profil.
-  // Aucune sauvegarde, aucun message réseau et aucun changement des images du HUD.
-  const refreshImageUrlThumbs = () => {
-    for (const name of ["idleImage", "speakingImage"]) {
-      const input = fields[name];
-      const thumb = panel.querySelector(`[data-image-thumb="${name}"]`);
-      const img = thumb?.querySelector("img");
-      if (!input || !thumb || !img) continue;
-      const raw = input.value.trim();
-      const safe = raw ? sanitizePortraitSource(raw) : "";
-      thumb.classList.toggle("rp-image-url-thumb-empty", !safe);
-      img.hidden = !safe;
-      if (safe) {
-        if (img.getAttribute("src") !== safe) img.setAttribute("src", safe);
-      } else img.removeAttribute("src");
-    }
-  };
-  for (const name of ["idleImage", "speakingImage"]) {
-    fields[name]?.addEventListener("input", refreshImageUrlThumbs);
-    fields[name]?.addEventListener("change", refreshImageUrlThumbs);
-  }
-  panel.querySelector(".rp-profile-editor")?.addEventListener("rp-profile-animation-values-loaded", refreshImageUrlThumbs);
-  refreshImageUrlThumbs();
+  bindProfileImageThumbs(panel, fields);
   let selectedCategories = [];
   const renderSelectedCategories = () => {
     const wrap = panel.querySelector("[data-selected-categories]");
@@ -2954,53 +3071,8 @@ function showConfigPanelEN(initialProfileId = "", profileScrollTop = null, edito
     for (const [key, value] of Object.entries(animations)) { const input = panel.querySelector(`[name="${key}"]`); if (!input) continue; if (input.type === "checkbox") input.checked = Boolean(value); else input.value = String(value); } panel.querySelector(".rp-profile-editor")?.dispatchEvent(new Event("rp-profile-animation-values-loaded")); panel.querySelector(".rp-profile-editor")?.dispatchEvent(new CustomEvent("maskyma:profile-editor-selected", {detail:{profileId:String(fields.id.value || "")}}));
   };
 
-  const configSearch = panel.querySelector("[data-config-profile-search]");
-  const configCategory = panel.querySelector("[data-config-profile-category]");
-  const applyConfigProfileFilter = () => {
-    const q = (configSearch?.value || "").trim().toLowerCase();
-    const category = configCategory?.value || "";
-    let visible = 0;
-    for (const button of panel.querySelectorAll("[data-edit-id]")) {
-      const p = getProfiles().find(profile => profile.id === button.dataset.editId);
-      const okQ = !q || (button.dataset.profileSearch || "").includes(q);
-      const okCat = !category || (Array.isArray(p?.categories) && p.categories.some(c => c.toLocaleLowerCase() === category.toLocaleLowerCase()));
-      button.hidden = !(okQ && okCat);
-      if (!button.hidden) visible++;
-    }
-    const count = panel.querySelector("[data-config-profile-count]");
-    if (count) count.textContent = `${editorProfiles().length} profile${editorProfiles().length !== 1 ? "s" : ""} — ${visible} shown`;
-  };
-  configSearch?.addEventListener("input", applyConfigProfileFilter);
-  configCategory?.addEventListener("change", applyConfigProfileFilter);
-
-  const refreshProfileSearchMetadata = () => {
-    for (const button of panel.querySelectorAll("[data-edit-id]")) {
-      const p = getProfiles().find(profile => profile.id === button.dataset.editId);
-      if (!p) continue;
-      button.dataset.profileSearch = `${p.profileName || ""} ${p.displayName || ""} ${(p.categories || []).join(" ")}`.toLowerCase();
-    }
-  };
-  const renderCategoryManager = () => {
-    const wrap = panel.querySelector("[data-category-manager]");
-    if (!wrap) return;
-    const items = getCategories();
-    wrap.innerHTML = items.length ? items.map(c => `<div class="rp-category-manager-row" data-category-row="${esc(c)}"><input type="text" value="${esc(c)}" aria-label="Category name ${esc(c)}"><button type="button" data-action="renameCategory" data-category="${esc(c)}" title="Rename"><i class="fas fa-pen"></i></button><button type="button" data-action="deleteCategory" data-category="${esc(c)}" title="Delete"><i class="fas fa-trash"></i></button></div>`).join("") : '<span class="rp-category-empty">No categories created.</span>';
-  };
-  const refreshCategoryControls = () => {
-    const items = getCategories();
-    const selectedCategory = fields.categorySelect.value;
-    const filterCategory = configCategory?.value || "";
-    fields.categorySelect.innerHTML = `<option value="">Choose an existing category…</option>${items.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}`;
-    if (selectedCategory && items.some(c => categoryKey(c) === categoryKey(selectedCategory))) fields.categorySelect.value = items.find(c => categoryKey(c) === categoryKey(selectedCategory));
-    if (configCategory) {
-      configCategory.innerHTML = `<option value="">All categories</option>${items.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}`;
-      if (filterCategory && items.some(c => categoryKey(c) === categoryKey(filterCategory))) configCategory.value = items.find(c => categoryKey(c) === categoryKey(filterCategory));
-    }
-    renderCategoryManager();
-    refreshProfileSearchMetadata();
-    applyConfigProfileFilter();
-  };
-  renderCategoryManager();
+  const { configSearch, configCategory, applyConfigProfileFilter, refreshCategoryControls } =
+    bindProfileFilters(panel, fields);
 
   const sensitivityInput = panel.querySelector('[name="sensitivity"]');
   sensitivityInput.addEventListener("input", event => {
@@ -3081,10 +3153,9 @@ function showConfigPanelEN(initialProfileId = "", profileScrollTop = null, edito
         ...profile,
         categories: dedupeCategories((profile.categories || []).map(c => categoryKey(c) === oldKey ? target : c))
       }));
-      selectedCategories = dedupeCategories(selectedCategories.map(c => categoryKey(c) === oldKey ? target : c));
       const nextStored = dedupeCategories((state.categories || []).filter(c => categoryKey(c) !== oldKey).concat(target));
-      await saveProfiles(updatedProfiles);
-      await saveCategories(nextStored);
+      await saveProfiles(updatedProfiles, {categories: dedupeCategories(nextStored)});
+      selectedCategories = dedupeCategories(selectedCategories.map(c => categoryKey(c) === oldKey ? target : c));
       renderSelectedCategories();
       refreshCategoryControls();
       panel.maskymaSavedCategories?.(updatedProfiles.find(p=>p.id===fields.id.value)?.categories || []);
@@ -3100,9 +3171,8 @@ function showConfigPanelEN(initialProfileId = "", profileScrollTop = null, edito
         ...profile,
         categories: dedupeCategories((profile.categories || []).filter(c => categoryKey(c) !== oldKey))
       }));
+      await saveProfiles(updatedProfiles, {categories: (state.categories || []).filter(c => categoryKey(c) !== oldKey)});
       selectedCategories = selectedCategories.filter(c => categoryKey(c) !== oldKey);
-      await saveProfiles(updatedProfiles);
-      await saveCategories((state.categories || []).filter(c => categoryKey(c) !== oldKey));
       renderSelectedCategories();
       refreshCategoryControls();
       panel.maskymaSavedCategories?.(updatedProfiles.find(p=>p.id===fields.id.value)?.categories || []);
@@ -3135,9 +3205,11 @@ function showConfigPanelEN(initialProfileId = "", profileScrollTop = null, edito
     if (action === "saveAppearance") return saveAppearance(panel);
     if (action === "resetPositions") return resetHudPositions();
     if (action === "saveProfile") {
+      if (panel.maskymaSaving) return;
       const saveRevision = panel.maskymaBeginSave?.("profile");
-      const list = [...getProfiles()];
-      const id = fields.id.value || uid();
+      const list = getProfiles().map(p => ({...p}));
+      const originalId = fields.id.value;
+      const id = originalId || uid();
       const slot = Number(fields.favoriteSlot.value || 0);
       if (!fields.profileName.value.trim()) return ui.notifications.warn("Enter a profile name.");
       const profileHalo = fields.haloColor.value.trim();
@@ -3168,32 +3240,27 @@ function showConfigPanelEN(initialProfileId = "", profileScrollTop = null, edito
           ...Object.fromEntries(PROFILE_ANIMATION_KEYS.flatMap(a => [[`${a}Intensity`, clamp(panel.querySelector(`[name="${a}Intensity"]`)?.value ?? 50, 0, 100)], [`${a}Speed`, clamp(panel.querySelector(`[name="${a}Speed"]`)?.value ?? 100, 10, 1000)]]))
         }
       };
+      const framing = list[existingIndex]?.libraryFraming;
+      if (framing) profile.libraryFraming = {...framing};
       if (profile.parentProfileId) { profile.isNarrator = false; profile.favoriteSlot = 0; }
       if (existingIndex >= 0) list[existingIndex] = profile; else list.push(profile);
-      // Preserve both independent scroll positions before any async refresh/rerender work.
-      const profileListScrollTop = panel.querySelector(".rp-profile-list-scroll")?.scrollTop ?? 0;
-      const profileEditorScrollTop = panel.querySelector(".rp-profile-editor")?.scrollTop ?? 0;
-      const systemGridScrollTop = panel.querySelector('[data-config-tab-panel="system"] .rp-tab-scroll')?.scrollTop ?? 0;
-      await saveCategories([...getCategories(), ...profile.categories]);
-      // Persist the front/back animation layers through the same primary Save action.
-      // Keep the editor open on failure so no unsaved layer settings are discarded.
-      const backgroundSave = {profileId: id, promise: Promise.resolve()};
-      panel.dispatchEvent(new CustomEvent("maskyma:save-background-animations", {detail: backgroundSave}));
-      try { await backgroundSave.promise; }
-      catch (error) {
-        console.error("Maskyma: unable to save background animations", error);
-        return ui.notifications.error("Unable to save background animations. Profile editor remains open.");
+      panel.maskymaSaving = true;
+      try {
+        if (!await saveEditorProfile(panel, profile, list)) return;
+      } catch {
+        return ui.notifications.error(L("Profile save failed. Your editor remains open.", "Échec de l’enregistrement du profil. L’éditeur reste ouvert."));
+      } finally {
+        panel.maskymaSaving = false;
       }
       if (id === TEMPORARY_TEMPLATE_ID) {
-        await saveTemporaryTemplate(profile);
+        await saveTemporaryTemplate(profile, true);
         panel.dispatchEvent(new CustomEvent("maskyma:settings-saved", {detail:{scope:"profile", revision:saveRevision}}));
         return ui.notifications.info(L("Temporary avatar settings saved.", "Réglages de l’avatar temporaire enregistrés."));
       }
-      await saveProfiles(list);
       if (profile.id === getActiveProfileId() || profile.isNarrator) await applyProfileAnimations(profile);
-      if (profile.isNarrator) await setActiveProfileId(profile.id);
       await prepareAndAnnounceConfig();
       if (game.settings.get(MODULE_ID, "preloadPortraits")) preloadProfileImages(profile).catch(() => {});
+      if (fields.id.value !== originalId || panel.isConnected === false) return;
       // Keep the current editor, active tab, expanded sections, and scroll positions intact.
       // A newly created profile receives its persistent id without rebuilding the panel.
       fields.id.value = profile.id;
@@ -3220,18 +3287,25 @@ function showConfigPanelEN(initialProfileId = "", profileScrollTop = null, edito
       list = [...getProfiles()];
       const removedIds = new Set(list.filter(p => p.id === id || p.parentProfileId === id).map(p => p.id));
       list = list.filter(p => !removedIds.has(p.id));
-      await saveProfiles(list);
       const cleanedPages = normalizeShortcutPages(state.shortcutPages).map(page => page.map(profileId => removedIds.has(profileId) ? null : profileId));
-      await saveShortcutPages(cleanedPages);
-      if (removedIds.has(getActiveProfileId())) {
-        const fallback = list.find(p => p.id === profile?.parentProfileId) || (game.user.isGM ? list.find(p => p.isNarrator) : null) || list.find(p => !p.parentProfileId);
-        if (fallback) await activateProfile(fallback.id, {notify:false});
-        else await setActiveProfileId("");
+      const changes = {shortcutPages: cleanedPages};
+      const activeRemoved = removedIds.has(getActiveProfileId());
+      if (activeRemoved) changes.activeProfileId = "";
+      const stored = game.user.getFlag(MODULE_ID, "ambientBackgroundAnimations") || {};
+      const keys = [...removedIds].filter(key => Object.hasOwn(stored, key));
+      if (keys.length) changes.ambientBackgroundAnimations = Object.fromEntries(keys.map(key => [`-=${key}`, null]));
+      if (panel.maskymaSaving) return;
+      panel.maskymaSaving = true;
+      try {
+        await saveProfiles(list, changes);
+      } catch {
+        return ui.notifications.error(L("Could not delete the profile.", "Impossible de supprimer le profil."));
+      } finally {
+        panel.maskymaSaving = false;
       }
-      const storedLayers = game.user.getFlag(MODULE_ID, "ambientBackgroundAnimations") || {};
-      if ([...removedIds].some(key => key in storedLayers)) {
-        const remainingLayers = {...storedLayers}; for (const key of removedIds) delete remainingLayers[key];
-        await game.user.setFlag(MODULE_ID, "ambientBackgroundAnimations", remainingLayers);
+      if (activeRemoved) {
+        const fallback = list.find(p => p.id === profile.parentProfileId) || (game.user.isGM ? list.find(p => p.isNarrator) : null) || list.find(p => !p.parentProfileId);
+        if (fallback) await activateProfile(fallback.id, {notify:false});
       }
       await prepareAndAnnounceConfig();
       panel.remove(); showConfigPanel();
@@ -3449,29 +3523,7 @@ function showConfigPanelFR(initialProfileId = "", profileScrollTop = null, edito
     render();
   }
   panel.querySelector('[data-action="openFraming"]')?.addEventListener("click", openFramingDialog);
-  // Miniatures locales des URL : mises à jour à la saisie et au changement de profil.
-  // Aucune sauvegarde, aucun message réseau et aucun changement des images du HUD.
-  const refreshImageUrlThumbs = () => {
-    for (const name of ["idleImage", "speakingImage"]) {
-      const input = fields[name];
-      const thumb = panel.querySelector(`[data-image-thumb="${name}"]`);
-      const img = thumb?.querySelector("img");
-      if (!input || !thumb || !img) continue;
-      const raw = input.value.trim();
-      const safe = raw ? sanitizePortraitSource(raw) : "";
-      thumb.classList.toggle("rp-image-url-thumb-empty", !safe);
-      img.hidden = !safe;
-      if (safe) {
-        if (img.getAttribute("src") !== safe) img.setAttribute("src", safe);
-      } else img.removeAttribute("src");
-    }
-  };
-  for (const name of ["idleImage", "speakingImage"]) {
-    fields[name]?.addEventListener("input", refreshImageUrlThumbs);
-    fields[name]?.addEventListener("change", refreshImageUrlThumbs);
-  }
-  panel.querySelector(".rp-profile-editor")?.addEventListener("rp-profile-animation-values-loaded", refreshImageUrlThumbs);
-  refreshImageUrlThumbs();
+  bindProfileImageThumbs(panel, fields);
   let selectedCategories = [];
   const renderSelectedCategories = () => {
     const wrap = panel.querySelector("[data-selected-categories]");
@@ -3523,53 +3575,8 @@ function showConfigPanelFR(initialProfileId = "", profileScrollTop = null, edito
     for (const [key, value] of Object.entries(animations)) { const input = panel.querySelector(`[name="${key}"]`); if (!input) continue; if (input.type === "checkbox") input.checked = Boolean(value); else input.value = String(value); } panel.querySelector(".rp-profile-editor")?.dispatchEvent(new Event("rp-profile-animation-values-loaded")); panel.querySelector(".rp-profile-editor")?.dispatchEvent(new CustomEvent("maskyma:profile-editor-selected", {detail:{profileId:String(fields.id.value || "")}}));
   };
 
-  const configSearch = panel.querySelector("[data-config-profile-search]");
-  const configCategory = panel.querySelector("[data-config-profile-category]");
-  const applyConfigProfileFilter = () => {
-    const q = (configSearch?.value || "").trim().toLowerCase();
-    const category = configCategory?.value || "";
-    let visible = 0;
-    for (const button of panel.querySelectorAll("[data-edit-id]")) {
-      const p = getProfiles().find(profile => profile.id === button.dataset.editId);
-      const okQ = !q || (button.dataset.profileSearch || "").includes(q);
-      const okCat = !category || (Array.isArray(p?.categories) && p.categories.some(c => c.toLocaleLowerCase() === category.toLocaleLowerCase()));
-      button.hidden = !(okQ && okCat);
-      if (!button.hidden) visible++;
-    }
-    const count = panel.querySelector("[data-config-profile-count]");
-    if (count) count.textContent = `${editorProfiles().length} profil${editorProfiles().length > 1 ? "s" : ""} — ${visible} affiché${visible > 1 ? "s" : ""}`;
-  };
-  configSearch?.addEventListener("input", applyConfigProfileFilter);
-  configCategory?.addEventListener("change", applyConfigProfileFilter);
-
-  const refreshProfileSearchMetadata = () => {
-    for (const button of panel.querySelectorAll("[data-edit-id]")) {
-      const p = getProfiles().find(profile => profile.id === button.dataset.editId);
-      if (!p) continue;
-      button.dataset.profileSearch = `${p.profileName || ""} ${p.displayName || ""} ${(p.categories || []).join(" ")}`.toLowerCase();
-    }
-  };
-  const renderCategoryManager = () => {
-    const wrap = panel.querySelector("[data-category-manager]");
-    if (!wrap) return;
-    const items = getCategories();
-    wrap.innerHTML = items.length ? items.map(c => `<div class="rp-category-manager-row" data-category-row="${esc(c)}"><input type="text" value="${esc(c)}" aria-label="Nom de la catégorie ${esc(c)}"><button type="button" data-action="renameCategory" data-category="${esc(c)}" title="Renommer"><i class="fas fa-pen"></i></button><button type="button" data-action="deleteCategory" data-category="${esc(c)}" title="Supprimer"><i class="fas fa-trash"></i></button></div>`).join("") : '<span class="rp-category-empty">Aucune catégorie créée.</span>';
-  };
-  const refreshCategoryControls = () => {
-    const items = getCategories();
-    const selectedCategory = fields.categorySelect.value;
-    const filterCategory = configCategory?.value || "";
-    fields.categorySelect.innerHTML = `<option value="">Choisir une catégorie existante…</option>${items.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}`;
-    if (selectedCategory && items.some(c => categoryKey(c) === categoryKey(selectedCategory))) fields.categorySelect.value = items.find(c => categoryKey(c) === categoryKey(selectedCategory));
-    if (configCategory) {
-      configCategory.innerHTML = `<option value="">Toutes les catégories</option>${items.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}`;
-      if (filterCategory && items.some(c => categoryKey(c) === categoryKey(filterCategory))) configCategory.value = items.find(c => categoryKey(c) === categoryKey(filterCategory));
-    }
-    renderCategoryManager();
-    refreshProfileSearchMetadata();
-    applyConfigProfileFilter();
-  };
-  renderCategoryManager();
+  const { configSearch, configCategory, applyConfigProfileFilter, refreshCategoryControls } =
+    bindProfileFilters(panel, fields);
 
   const sensitivityInput = panel.querySelector('[name="sensitivity"]');
   sensitivityInput.addEventListener("input", event => {
@@ -3650,10 +3657,9 @@ function showConfigPanelFR(initialProfileId = "", profileScrollTop = null, edito
         ...profile,
         categories: dedupeCategories((profile.categories || []).map(c => categoryKey(c) === oldKey ? target : c))
       }));
-      selectedCategories = dedupeCategories(selectedCategories.map(c => categoryKey(c) === oldKey ? target : c));
       const nextStored = dedupeCategories((state.categories || []).filter(c => categoryKey(c) !== oldKey).concat(target));
-      await saveProfiles(updatedProfiles);
-      await saveCategories(nextStored);
+      await saveProfiles(updatedProfiles, {categories: dedupeCategories(nextStored)});
+      selectedCategories = dedupeCategories(selectedCategories.map(c => categoryKey(c) === oldKey ? target : c));
       renderSelectedCategories();
       refreshCategoryControls();
       panel.maskymaSavedCategories?.(updatedProfiles.find(p=>p.id===fields.id.value)?.categories || []);
@@ -3669,9 +3675,8 @@ function showConfigPanelFR(initialProfileId = "", profileScrollTop = null, edito
         ...profile,
         categories: dedupeCategories((profile.categories || []).filter(c => categoryKey(c) !== oldKey))
       }));
+      await saveProfiles(updatedProfiles, {categories: (state.categories || []).filter(c => categoryKey(c) !== oldKey)});
       selectedCategories = selectedCategories.filter(c => categoryKey(c) !== oldKey);
-      await saveProfiles(updatedProfiles);
-      await saveCategories((state.categories || []).filter(c => categoryKey(c) !== oldKey));
       renderSelectedCategories();
       refreshCategoryControls();
       panel.maskymaSavedCategories?.(updatedProfiles.find(p=>p.id===fields.id.value)?.categories || []);
@@ -3704,9 +3709,11 @@ function showConfigPanelFR(initialProfileId = "", profileScrollTop = null, edito
     if (action === "saveAppearance") return saveAppearance(panel);
     if (action === "resetPositions") return resetHudPositions();
     if (action === "saveProfile") {
+      if (panel.maskymaSaving) return;
       const saveRevision = panel.maskymaBeginSave?.("profile");
-      const list = [...getProfiles()];
-      const id = fields.id.value || uid();
+      const list = getProfiles().map(p => ({...p}));
+      const originalId = fields.id.value;
+      const id = originalId || uid();
       const slot = Number(fields.favoriteSlot.value || 0);
       if (!fields.profileName.value.trim()) return ui.notifications.warn("Indique un nom de profil.");
       const profileHalo = fields.haloColor.value.trim();
@@ -3740,30 +3747,23 @@ function showConfigPanelFR(initialProfileId = "", profileScrollTop = null, edito
       };
       if (profile.parentProfileId) { profile.isNarrator = false; profile.favoriteSlot = 0; }
       if (existingIndex >= 0) list[existingIndex] = profile; else list.push(profile);
-      // Preserve both independent scroll positions before any async refresh/rerender work.
-      const profileListScrollTop = panel.querySelector(".rp-profile-list-scroll")?.scrollTop ?? 0;
-      const profileEditorScrollTop = panel.querySelector(".rp-profile-editor")?.scrollTop ?? 0;
-      const systemGridScrollTop = panel.querySelector('[data-config-tab-panel="system"] .rp-tab-scroll')?.scrollTop ?? 0;
-      await saveCategories([...getCategories(), ...profile.categories]);
-      // Persist the front/back animation layers through the same primary Save action.
-      // Keep the editor open on failure so no unsaved layer settings are discarded.
-      const backgroundSave = {profileId: id, promise: Promise.resolve()};
-      panel.dispatchEvent(new CustomEvent("maskyma:save-background-animations", {detail: backgroundSave}));
-      try { await backgroundSave.promise; }
-      catch (error) {
-        console.error("Maskyma: unable to save background animations", error);
-        return ui.notifications.error("Impossible d’enregistrer les animations de fond. L’éditeur de profil reste ouvert.");
+      panel.maskymaSaving = true;
+      try {
+        if (!await saveEditorProfile(panel, profile, list)) return;
+      } catch {
+        return ui.notifications.error(L("Profile save failed. Your editor remains open.", "Échec de l’enregistrement du profil. L’éditeur reste ouvert."));
+      } finally {
+        panel.maskymaSaving = false;
       }
       if (id === TEMPORARY_TEMPLATE_ID) {
-        await saveTemporaryTemplate(profile);
+        await saveTemporaryTemplate(profile, true);
         panel.dispatchEvent(new CustomEvent("maskyma:settings-saved", {detail:{scope:"profile", revision:saveRevision}}));
         return ui.notifications.info(L("Temporary avatar settings saved.", "Réglages de l’avatar temporaire enregistrés."));
       }
-      await saveProfiles(list);
       if (profile.id === getActiveProfileId() || profile.isNarrator) await applyProfileAnimations(profile);
-      if (profile.isNarrator) await setActiveProfileId(profile.id);
       await prepareAndAnnounceConfig();
       if (game.settings.get(MODULE_ID, "preloadPortraits")) preloadProfileImages(profile).catch(() => {});
+      if (fields.id.value !== originalId || panel.isConnected === false) return;
       // Keep the current editor, active tab, expanded sections, and scroll positions intact.
       // A newly created profile receives its persistent id without rebuilding the panel.
       fields.id.value = profile.id;
@@ -3790,18 +3790,25 @@ function showConfigPanelFR(initialProfileId = "", profileScrollTop = null, edito
       list = [...getProfiles()];
       const removedIds = new Set(list.filter(p => p.id === id || p.parentProfileId === id).map(p => p.id));
       list = list.filter(p => !removedIds.has(p.id));
-      await saveProfiles(list);
       const cleanedPages = normalizeShortcutPages(state.shortcutPages).map(page => page.map(profileId => removedIds.has(profileId) ? null : profileId));
-      await saveShortcutPages(cleanedPages);
-      if (removedIds.has(getActiveProfileId())) {
-        const fallback = list.find(p => p.id === profile?.parentProfileId) || (game.user.isGM ? list.find(p => p.isNarrator) : null) || list.find(p => !p.parentProfileId);
-        if (fallback) await activateProfile(fallback.id, {notify:false});
-        else await setActiveProfileId("");
+      const changes = {shortcutPages: cleanedPages};
+      const activeRemoved = removedIds.has(getActiveProfileId());
+      if (activeRemoved) changes.activeProfileId = "";
+      const stored = game.user.getFlag(MODULE_ID, "ambientBackgroundAnimations") || {};
+      const keys = [...removedIds].filter(key => Object.hasOwn(stored, key));
+      if (keys.length) changes.ambientBackgroundAnimations = Object.fromEntries(keys.map(key => [`-=${key}`, null]));
+      if (panel.maskymaSaving) return;
+      panel.maskymaSaving = true;
+      try {
+        await saveProfiles(list, changes);
+      } catch {
+        return ui.notifications.error(L("Could not delete the profile.", "Impossible de supprimer le profil."));
+      } finally {
+        panel.maskymaSaving = false;
       }
-      const storedLayers = game.user.getFlag(MODULE_ID, "ambientBackgroundAnimations") || {};
-      if ([...removedIds].some(key => key in storedLayers)) {
-        const remainingLayers = {...storedLayers}; for (const key of removedIds) delete remainingLayers[key];
-        await game.user.setFlag(MODULE_ID, "ambientBackgroundAnimations", remainingLayers);
+      if (activeRemoved) {
+        const fallback = list.find(p => p.id === profile.parentProfileId) || (game.user.isGM ? list.find(p => p.isNarrator) : null) || list.find(p => !p.parentProfileId);
+        if (fallback) await activateProfile(fallback.id, {notify:false});
       }
       await prepareAndAnnounceConfig();
       panel.remove(); showConfigPanel();
@@ -3832,8 +3839,11 @@ function installConfigSession(panel) {
   const live = createLivePortraitDraft(panel, {userId:game.user.id, activeId:()=>getActiveProfile()?.id});
   installConfigDraft(panel, {fr:CURRENT_LANGUAGE === "fr", onPreview:live.update, onReset:live.reset});
 }
+// Only the list contents are rebuilt. Keep the current scroll position even
+// if the user moved the list while the profile was being saved.
 function refreshConfigProfileList(panel) {
-  const list = panel.querySelector(".rp-profile-list-scroll"); if (!list) return;
+  const list = panel.querySelector(".rp-profile-list-scroll");
+  if (!list) return;
   const scroll = list.scrollTop;
   list.innerHTML = editorProfiles().map(p => `<button data-edit-id="${esc(p.id)}" data-profile-search="${esc(`${p.profileName || ""} ${p.displayName || ""} ${(p.categories || []).join(" ")}`.toLowerCase())}"><img src="${esc(p.idleImage || MYSTERY)}" alt="" style="${libraryFramingStyle(p)}"><span>${esc(p.profileName)}</span>${game.user.isGM && p.isNarrator ? `<i class="fas fa-book-open" title="${L("Narrator","Narrateur")}"></i>` : ""}</button>`).join("");
   const badge = panel.querySelector(".rp-config-column-profiles .rp-column-title span");
@@ -3935,6 +3945,7 @@ function registerLifecycleHooks() {
   });
   add("userConnected", (user, connected) => {
     if (!connected) {
+      state.pendingPortraits.delete(user.id);
       state.users.delete(user.id);
       state.sync.peers.delete(user.id);
       for (const key of state.socketActivity.keys()) if (key.startsWith(`${user.id}:`)) state.socketActivity.delete(key);
@@ -3947,6 +3958,7 @@ function registerLifecycleHooks() {
 function destroyRuntime() {
   if (state.destroyed) return;
   state.destroyed = true;
+  state.pendingPortraits.clear();
   stopMicrophone(false);
   if (state.sync.timer) clearInterval(state.sync.timer);
   state.sync.timer = null;

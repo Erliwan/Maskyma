@@ -17,7 +17,6 @@ const FX=[
  ['water','Portail liquide','Liquid portal'],
  ['feathers','Plumes célestes','Celestial feathers']
 ];
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function drawEffect(ctx,type,t,activity,density,color,options={}){
  const W=360,H=200,cx=180,cy=105;
  if(options.clear!==false)ctx.clearRect(0,0,W,H);
@@ -80,7 +79,6 @@ export function drawEffect(ctx,type,t,activity,density,color,options={}){
  }else if(type==='wings'){
   for(const side of [-1,1]){
    for(let j=0;j<6;j++){
-    const a=-.85+j*.29+Math.sin(t*1.2)*.07;
     ctx.globalAlpha=.28+j*.065;ctx.lineWidth=3+j*.45;
     ctx.beginPath();ctx.moveTo(cx+side*12,cy+30);
     ctx.quadraticCurveTo(cx+side*(55+j*12),cy-80+Math.sin(t+j)*7,cx+side*(65+j*13),cy-58+j*15);
@@ -166,7 +164,7 @@ function mount(panel){
  const density=box.querySelector('.rp-ambient-density');
  const color=box.querySelector('.rp-ambient-color');
  const button=box.querySelector('.rp-ambient-speech');
- let speech=false,frame=0,last=0,raf=0,disposed=false;
+ let speech=false, last=0, raf=0, disposed=false;
  const stop=()=>{speech=false;button.classList.remove('active')};
  const start=e=>{if(e.type==='pointerdown'&&e.button!==0)return;speech=true;button.classList.add('active');if(e.pointerId!=null)button.setPointerCapture?.(e.pointerId)};
  button.addEventListener('pointerdown',start);button.addEventListener('pointerup',stop);
@@ -176,8 +174,8 @@ function mount(panel){
  const tick=now=>{
   if(disposed)return;
   if(!panel.isConnected){disposed=true;window.removeEventListener('blur',stop);return}
-  if(!document.hidden&&!tab.hidden&&now-last>=33){
-   last=now;frame++;
+  if(!document.hidden&&!tab.hidden&&!box.hidden&&now-last>=33){
+   last=now;
    drawEffect(ctx,sel.value,now/1000,speech?1:0,Number(density.value),color.value);
   }
   raf=requestAnimationFrame(tick);

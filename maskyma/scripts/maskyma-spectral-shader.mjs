@@ -28,6 +28,7 @@ precision highp float;
 uniform highp sampler2D uMask,uNoise;
 uniform vec2 uMaskSize,uOutput,uRaster;
 uniform mat3 uInverse,uOcclusionInverse;
+uniform bool uFront;
 uniform float uTime,uHeight,uDensity,uOpacity,uGlow,uScale,uWind,uEffect;
 uniform vec3 uColor;
 out vec4 result;
@@ -58,7 +59,7 @@ ${frostAuraGLSL}
 void main(){
  vec2 screen=vec2(gl_FragCoord.x,uRaster.y-gl_FragCoord.y)*uOutput/uRaster;
  vec2 p=(uInverse*vec3(screen,1)).xy;
- float occlusion=maskAt((uOcclusionInverse*vec3(screen,1)).xy).x;
+ float occlusion=uFront?0.0:maskAt((uOcclusionInverse*vec3(screen,1)).xy).x;
  if(uEffect<-.5){
   if(occlusion>.995){result=vec4(0);return;}
   vec2 m=vec2(screen.x,screen.y+uTime*34.0)/max(12.0,uHeight*.65);

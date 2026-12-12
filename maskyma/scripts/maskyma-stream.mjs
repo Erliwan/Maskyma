@@ -9,6 +9,12 @@ function isFrench() { return isMaskymaFrench(); }
 function tr(fr, en) { return isFrench() ? fr : en; }
 
 const state = {
+  generation: 0,
+  obsRetryAt: 0, obsDelay: 0,
+  streamDeckRetryAt: 0, streamDeckDelay: 0,
+  deckNeedsSnapshot: false,
+  savingSettings: false,
+  closed: false,
   obsTimer: null,
   streamDeckTimer: null,
   commandSeq: 0,
@@ -60,11 +66,21 @@ Hooks.once("ready", () => {
   console.info(`${MODULE_ID} | unified stream bridge ready`);
 });
 
-Hooks.once("shutdown", () => { stopAll(); unregisterCoreHooks(); });
+Hooks.once("shutdown", () => { state.closed = true; stopAll(); unregisterCoreHooks(); });
 
 async function migrateLegacySettings() {
-  const clientStore = game.settings.storage.get("client");
+  const clientStore = game.settings.storage?.get?.("client");
   if (!clientStore) return;
+  // Client storage can be Web Storage (JSON strings) or a collection of Settings.
+  function readClient(key) {
+    let entry;
+    if (typeof clientStore.getItem === "function") {
+      const raw = clientStore.getItem(key);
+      if (raw == null) return undefined;
+      try { entry = JSON.parse(raw); } catch { return undefined; }
+    } else entry = clientStore.get?.(key);
+    return entry && typeof entry === "object" ? entry.value : entry;
+  }
   const mappings = {
     obsOverlayEnabled: "obsEnabled", obsOverlayPort: "obsPort", obsBridgeToken: "obsToken",
     obsShowNames: "obsShowNames", obsPortraitSize: "obsPortraitSize", obsPortraitGap: "obsPortraitGap",
@@ -75,13 +91,14 @@ async function migrateLegacySettings() {
     streamDeckBridgeToken: "streamDeckToken", streamDeckBridgePolling: "streamDeckPolling"
   };
   for (const [oldKey, newKey] of Object.entries(mappings)) {
-    const oldEntry = clientStore.get(`${LEGACY_STREAM_ID}.${newKey}`) || clientStore.get(`${CORE_ID}.${oldKey}`);
-    if (!oldEntry) continue;
+    if (readClient(`${MODULE_ID}.${newKey}`) !== undefined) continue;
+    const previous = readClient(`${LEGACY_STREAM_ID}.${newKey}`) ?? readClient(`${CORE_ID}.${oldKey}`);
+    if (previous == null) continue;
     const current = game.settings.get(MODULE_ID, newKey);
     const setting = game.settings.settings.get(`${MODULE_ID}.${newKey}`);
     if (!setting || current !== setting.default) continue;
-    try { await game.settings.set(MODULE_ID, newKey, oldEntry.value); }
-    catch (err) { console.warn(`${MODULE_ID} | migration failed for ${newKey}`, err); }
+    try { await game.settings.set(MODULE_ID, newKey, previous); }
+    catch (err) { console.warn(`${MODULE_ID} | migration failed for ${newKey}`); }
   }
 }
 
@@ -161,7 +178,7 @@ function buildObsSnapshot() {
     settings: {
       showNames: Boolean(game.settings.get(MODULE_ID, "obsShowNames")),
       portraitSize: Number(game.settings.get(MODULE_ID, "obsPortraitSize") || 260),
-      portraitGap: Number(game.settings.get(MODULE_ID, "obsPortraitGap") || 16),
+      portraitGap: Number(game.settings.get(MODULE_ID, "obsPortraitGap") ?? 16),
       highlightSpeaker: Boolean(game.settings.get(MODULE_ID, "obsHighlightSpeaker")),
       playersPortraitSize: Number(game.settings.get(MODULE_ID, "obsPlayersPortraitSize") || 220),
       playersPortraitGap: Number(game.settings.get(MODULE_ID, "obsPlayersPortraitGap") ?? 16),
@@ -173,14 +190,36 @@ function buildObsSnapshot() {
   };
 }
 
+// Share a retry window between all requests to the same local bridge.
+async function bridgeFetch(service, url, options) {
+  const generation = state.generation;
+  try {
+    const response = await fetch(url, options);
+    if (generation === state.generation) {
+      state[service + "RetryAt"] = 0;
+      state[service + "Delay"] = 0;
+    }
+    return response;
+  } catch (error) {
+    if (generation === state.generation) {
+      const delay = Math.min(30000, (state[service + "Delay"] || 1000) * 2);
+      state[service + "Delay"] = delay;
+      state[service + "RetryAt"] = Date.now() + delay;
+      if (service === "streamDeck") state.deckNeedsSnapshot = true;
+    }
+    throw error;
+  }
+}
+
 async function pushObsState() {
+  if (Date.now() < state.obsRetryAt) return false;
   if (!game.ready || !game.user.isGM || !game.settings.get(MODULE_ID, "obsEnabled")) return false;
   const token = getObsToken();
   if (!tokenValid(token)) { state.obsConnected = false; return false; }
   if (state.obsPushing) { state.obsPending = true; return false; }
   state.obsPushing = true;
   try {
-    const response = await fetch(`http://127.0.0.1:${getObsPort()}/foundry/state`, {
+    const response = await bridgeFetch("obs", `http://127.0.0.1:${getObsPort()}/foundry/state`, {
       method: "POST", cache: "no-store", mode: "cors", credentials: "omit",
       signal: AbortSignal.timeout(1800),
       headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}`, "X-Maskyma-OBS": "1" },
@@ -220,7 +259,14 @@ function buildStreamDeckSnapshot() {
   const profiles = api?.getProfiles?.() || [];
   const active = api?.getActiveProfile?.() || null;
   const shortcuts = api?.getShortcuts?.() || [];
-  const favorites = Array.from({ length: 100 }, (_, i) => api?.getFavorite?.(i + 1) || null);
+  // Match getFavorite's first numeric match, using the snapshot already cloned by the core.
+  const favorites = Array(100).fill(null);
+  for (const profile of profiles) {
+    const slot = Number(profile.favoriteSlot);
+    if (Number.isInteger(slot) && slot >= 1 && slot <= favorites.length) {
+      favorites[slot - 1] ??= profile;
+    }
+  }
   return {
     protocol: 2,
     moduleVersion: game.modules.get(CORE_ID)?.version || "unknown",
@@ -243,7 +289,7 @@ function buildStreamDeckSnapshot() {
 async function streamDeckFetch(path, options = {}) {
   const token = getStreamDeckToken();
   if (!tokenValid(token)) throw new Error(tr("Clé Stream Deck manquante ou invalide", "Missing or invalid Stream Deck key"));
-  return fetch(`http://127.0.0.1:${getStreamDeckPort()}${path}`, {
+  return bridgeFetch("streamDeck", `http://127.0.0.1:${getStreamDeckPort()}${path}`, {
     signal: AbortSignal.timeout(1800),
     cache: "no-store", mode: "cors", credentials: "omit",
     ...options,
@@ -252,6 +298,7 @@ async function streamDeckFetch(path, options = {}) {
 }
 
 async function pushStreamDeckState() {
+  if (Date.now() < state.streamDeckRetryAt) return false;
   if (!game.ready || !game.settings.get(MODULE_ID, "streamDeckEnabled")) return false;
   if (state.pushing) { state.pushPending = true; return false; }
   state.pushing = true;
@@ -289,25 +336,35 @@ async function executeCommand(command = {}) {
 }
 
 async function pollStreamDeck() {
+  if (Date.now() < state.streamDeckRetryAt) return;
   if (!game.settings.get(MODULE_ID, "streamDeckEnabled") || state.streamDeckPolling) return;
+  const generation = state.generation;
   state.streamDeckPolling = true;
   try {
     const client = encodeURIComponent(state.clientId || game.user.id);
     const response = await streamDeckFetch(`/foundry/commands?clientId=${client}&after=${Number(state.commandSeq || 0)}`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json().catch(() => ({}));
+    if (generation !== state.generation) return;
+    if (state.deckNeedsSnapshot) {
+      state.deckNeedsSnapshot = false;
+      void pushStreamDeckState();
+    }
+    // A restarted bridge has a fresh sequence. Never jump past a partial batch.
+    const latest = data.latestSeq;
+    if (Number.isSafeInteger(latest) && latest >= 0 && latest < state.commandSeq) state.commandSeq = 0;
     state.streamDeckConnected = data.streamDeckConnected !== false;
     state.lastStreamDeckSeen = Date.now();
     for (const item of Array.isArray(data.commands) ? data.commands.slice(0, 100) : []) {
+      if (generation !== state.generation) return;
       const seq = Number(item?.seq);
       if (!Number.isSafeInteger(seq) || seq <= state.commandSeq) continue;
       // Mark each command as consumed before execution to prevent replay on failure.
       state.commandSeq = seq;
       await executeCommand(item.command || {});
     }
-    const latestSeq = Number(data.latestSeq);
-    if (Number.isSafeInteger(latestSeq)) state.commandSeq = Math.max(state.commandSeq, latestSeq);
   } catch (err) {
+    if (generation !== state.generation) return;
     state.streamDeckConnected = false;
     state.lastError = err?.message || String(err);
   } finally {
@@ -316,16 +373,19 @@ async function pollStreamDeck() {
 }
 
 async function startStreamDeck() {
+  const generation = state.generation;
   if (!game.settings.get(MODULE_ID, "streamDeckEnabled") || !tokenValid(getStreamDeckToken())) return false;
   try {
     const response = await streamDeckFetch("/status");
     if (response.ok) {
       const data = await response.json().catch(() => ({}));
+      if (generation !== state.generation) return false;
       state.commandSeq = Number(data.latestSeq || 0);
       state.streamDeckConnected = data.streamDeckConnected !== false;
       await pushStreamDeckState();
     }
   } catch {}
+  if (generation !== state.generation) return false;
   clearInterval(state.streamDeckTimer);
   state.streamDeckTimer = setInterval(pollStreamDeck, clamp(game.settings.get(MODULE_ID, "streamDeckPolling") || 250, 100, 2000));
   return true;
@@ -339,6 +399,10 @@ function startObs() {
 }
 
 function stopAll() {
+  state.generation++;
+  state.obsRetryAt = state.obsDelay = 0;
+  state.streamDeckRetryAt = state.streamDeckDelay = 0;
+  state.deckNeedsSnapshot = false;
   clearInterval(state.obsTimer); clearInterval(state.streamDeckTimer);
   if (state.pushTimer) clearTimeout(state.pushTimer);
   state.obsTimer = state.streamDeckTimer = state.pushTimer = null;
@@ -347,7 +411,7 @@ function stopAll() {
 }
 
 function restart() {
-  if (!game.ready) return;
+  if (!game.ready || state.closed || state.savingSettings) return;
   stopAll();
   startObs();
   startStreamDeck();
@@ -448,15 +512,21 @@ function updateIntegratedStatuses(panel) {
 async function saveIntegratedSettings(panel) {
   const revision = panel.maskymaBeginSave?.("integrations");
   const keys = ["obsEnabled","obsPort","obsToken","obsShowNames","obsPortraitSize","obsPortraitGap","obsHighlightSpeaker","obsPlayersPortraitSize","obsPlayersPortraitGap","obsPlayersOrientation","obsGmPortraitSize","obsSpeakerPortraitSize","streamDeckEnabled","streamDeckPort","streamDeckToken","streamDeckPolling"];
-  for (const key of keys) {
-    const input = panel.querySelector(`[data-ms="${key}"]`); if (!input) continue;
-    const setting = game.settings.settings.get(`${MODULE_ID}.${key}`);
-    let value = input.type === "checkbox" ? input.checked : input.value;
-    if (setting?.type === Number) value = Number(value);
-    if (setting?.type === Boolean) value = Boolean(value);
-    await game.settings.set(MODULE_ID, key, value);
+  if (state.savingSettings) return;
+  state.savingSettings = true;
+  try {
+    for (const key of keys) {
+      const input = panel.querySelector(`[data-ms="${key}"]`); if (!input) continue;
+      const setting = game.settings.settings.get(`${MODULE_ID}.${key}`);
+      let value = input.type === "checkbox" ? input.checked : input.value;
+      if (setting?.type === Number) value = Number(value);
+      if (setting?.type === Boolean) value = Boolean(value);
+      await game.settings.set(MODULE_ID, key, value);
+    }
+  } finally {
+    state.savingSettings = false;
+    restart();
   }
-  restart();
   panel.dispatchEvent(new CustomEvent("maskyma:settings-saved", {detail:{scope:"integrations",revision}}));
   const msg = panel.querySelector("[data-ms-message]"); if (msg) msg.textContent = tr("Réglages enregistrés.", "Settings saved.");
   ui.notifications?.info(tr("Réglages Maskyma Stream enregistrés.", "Maskyma integration settings saved."));

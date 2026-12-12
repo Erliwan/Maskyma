@@ -71,9 +71,11 @@ export function drawBrokenMirror(ctx,time,layer,img,speaking=false){
   const a=vertices[shape.edge],b=vertices[(shape.edge+1)%vertices.length];
   c.beginPath();c.moveTo(a.x*r,a.y*r);c.lineTo(b.x*r,b.y*r);c.globalAlpha*=flash*glow;c.strokeStyle='#ffffff';c.stroke();c.restore();
  }
- // Erase only the real avatar, never an offset copy of its silhouette.
- c.save();c.globalCompositeOperation='destination-out';c.setTransform(o.a,o.b,o.c,o.d,o.e,o.f);
- const pad=mask.padding??2;c.drawImage(img,pad,pad,mask.width-2*pad,mask.height-2*pad);c.restore();
+ if(layer.plane!=='front'){
+  // Erase only the real avatar, never an offset copy of its silhouette.
+  c.save();c.globalCompositeOperation='destination-out';c.setTransform(o.a,o.b,o.c,o.d,o.e,o.f);
+  const pad=mask.padding??2;c.drawImage(img,pad,pad,mask.width-2*pad,mask.height-2*pad);c.restore();
+ }
  ctx.save();ctx.resetTransform();ctx.drawImage(buffer.canvas,0,0);ctx.restore();
  return {state:'ready',backend:'canvas2d',count};
 }

@@ -90,7 +90,7 @@ function getRenderer(){
   }
   gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   for(const shader of shaders){gl.detachShader(program,shader);gl.deleteShader(shader);}
-  const uniforms={};for(const name of ['uMask','uNoise','uMaskSize','uOutput','uRaster','uInverse','uOcclusionInverse','uTime','uHeight','uDensity','uOpacity','uGlow','uScale','uWind','uEffect','uColor','uArcCount','uArcs[0]','uArcStyles[0]','uWaveCount','uWaves[0]','uAura','uSmokeWidth','uCurl','uMirage','uFragmentCount','uFragments'])uniforms[name]=gl.getUniformLocation(program,name);
+  const uniforms={};for(const name of ['uMask','uNoise','uMaskSize','uOutput','uRaster','uInverse','uOcclusionInverse','uFront','uTime','uHeight','uDensity','uOpacity','uGlow','uScale','uWind','uEffect','uColor','uArcCount','uArcs[0]','uArcStyles[0]','uWaveCount','uWaves[0]','uAura','uSmokeWidth','uCurl','uMirage','uFragmentCount','uFragments'])uniforms[name]=gl.getUniformLocation(program,name);
   const noise=gl.createTexture(),target=gl.createTexture(),framebuffer=gl.createFramebuffer();
   gl.bindTexture(gl.TEXTURE_2D,target);
   gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,MAX_RASTER,MAX_RASTER);
@@ -136,6 +136,7 @@ function drawGPU(ctx,mask,placement,p,r,time){
  }else gl.bindTexture(gl.TEXTURE_2D,mask.texture);
  gl.uniform1i(u.uNoise,1);gl.uniform1i(u.uMask,0);gl.uniform2f(u.uMaskSize,mask.width,mask.height);gl.uniform2f(u.uOutput,w,h);gl.uniform2f(u.uRaster,rw,rh);
  gl.uniformMatrix3fv(u.uInverse,false,placement.inverse);
+ gl.uniform1i(u.uFront,p.front?1:0);
  gl.uniformMatrix3fv(u.uOcclusionInverse,false,p.occlusionInverse||placement.inverse);
  gl.uniform1f(u.uSmokeWidth,p.smokeWidth??1);gl.uniform1f(u.uCurl,p.curl??1);gl.uniform1f(u.uMirage,p.mirage??.65);
  gl.uniform1f(u.uTime,p.time);gl.uniform1f(u.uHeight,p.height);gl.uniform1f(u.uDensity,p.density);
@@ -223,7 +224,7 @@ function drawCPU(ctx,mask,m,p,time){
  const coreColor=[.69,.95,.92],unit=Math.max(12,p.height*.65),teal=p.color.map((v,c)=>v*.82+[.10,.90,.67][c]*.18);
  for(let y=0;y<rh;y++)for(let x=0;x<rw;x++){
   const sx=(x+.5)*w/rw,sy=(y+.5)*h/rh,mx=sx/unit,my=(sy+p.time*34)/unit;
-  const occlusion=sample(sx,sy,true,p.occlusionInverse||inv);
+  const occlusion=p.front?0:sample(sx,sy,true,p.occlusionInverse||inv);
   if(p.effect==='genie'){
    const [smoke,cloud]=genieField(sx,sy,p,sample),[energy,core]=fragmentField(sx,sy,p,Math.max(w/rw,h/rh));
    const spark=Math.min(.95,energy*p.opacity),a=spark+smoke*(1-spark),idx=(y*rw+x)*4;
@@ -346,6 +347,8 @@ function drawPortraitEffectHD(ctx,time,layer,img,speaking,effect){
  const {mask,placement,occlusionPlacement}=prepared;
  const p=parameters(layer,time,speaking,mask,placement,effect);
  if(effect==='fire')p.time*=2.4;
+ // Both planes emit from the silhouette. Only the back plane is hidden by it.
+ p.front=layer.plane==='front';
  p.occlusionInverse=occlusionPlacement.inverse;
  if(effect==='electric')p.arcs=buildElectricArcs(mask,placement,p);
  if(effect==='fragment'){

@@ -23,6 +23,7 @@ let raf=0, last=0, lastProfile='', layers=[], lastSignature='', destroyed=false;
 function activeProfile(){
   return String(game?.user?.getFlag?.(MODULE,'activeProfileId')||'');
 }
+let layout = null;
 function readLayers(){
  const id=activeProfile();
  const saved=game?.user?.getFlag?.(MODULE,FLAG);
@@ -30,6 +31,8 @@ function readLayers(){
  const signature=JSON.stringify(raw);
  if(id===lastProfile&&signature===lastSignature)return;
  lastProfile=id;lastSignature=signature;
+ // Dimensions depend only on the normalized layers, never on the speech clock.
+ layout=null;
  layers=raw.slice(0,20).filter(x=>VALID.has(x?.type)).map(x=>({
   ...normalizeEmote(x),syncGroup:normalizeSyncGroup(x.syncGroup),id:x.id,type:x.type,plane:x.plane==='front'?'front':'back',enabled:x.enabled!==false,density:clamp(x.density,1,10),
   speed:clamp(x.speed,1,x.type==='expression-emotes'?100:10),densityPercent:clamp(x.densityPercent??100,25,isPortraitEffect(x.type)?FLAME_LIMITS.densityPercent:500),speedPercent:clamp(x.speedPercent??100,25,isPortraitEffect(x.type)?FLAME_LIMITS.speedPercent:300),noteSize:clamp(x.noteSize??100,50,200),
@@ -81,6 +84,10 @@ function scan(){
   if(!card.isConnected||!visible.has(card)){finishPortraitErosionFrame(card,new Set());data.canvas.remove();data.front?.remove();instances.delete(card);}
  }
 }
+function setCanvasOffset(canvas,name,pixels){
+ const value=pixels+'px';
+ if(canvas.style.getPropertyValue(name)!==value)canvas.style.setProperty(name,value);
+}
 function frame(now){
  if(destroyed)return;
  raf=requestAnimationFrame(frame);
@@ -99,24 +106,32 @@ function frame(now){
    preparePortraitMask(card.querySelector('.rp-image-idle'));
    preparePortraitMask(card.querySelector('.rp-image-speaking'));
   }
-  const {top,side,bottom,w,h}=ambientLayout(layers);
+  layout ??= ambientLayout(layers);
+  const {top,side,bottom,w,h}=layout;
   for(const c of [canvas,front]){
    if(c.width!==w)c.width=w;
    if(c.height!==h)c.height=h;
-   c.style.setProperty('--rp-ambient-top',`${top}px`);
-   c.style.setProperty('--rp-ambient-side',`${side}px`);
-   c.style.setProperty('--rp-ambient-bottom',`${bottom}px`);
+   setCanvasOffset(c,'--rp-ambient-top',top);
+   setCanvasOffset(c,'--rp-ambient-side',side);
+   setCanvasOffset(c,'--rp-ambient-bottom',bottom);
   }
   ctx.clearRect(0,0,w,h);
   frontCtx?.clearRect(0,0,w,h);
   let visible=false,frontVisible=false;
   let animationSync=synchronization.get(card);if(!animationSync){animationSync=createAnimationSync();synchronization.set(card,animationSync);}animationSync.begin(layers,now/1000);
-  const liveKeys=new Set(layers.filter(x=>x.enabled!==false).map(x=>animationSync.sample(x,speaking).key));
+  // Sample in list order to preserve group timing. Paint from the bottom layer up.
+  const samples=[];
+  const liveKeys=new Set();
+  for(const layer of layers){
+   if(!layer.enabled)continue;
+   const sample=animationSync.sample(layer,speaking);
+   samples.push(sample);
+   liveKeys.add(sample.key);
+  }
   for(const cache of [speechOpacity.get(card),speechParticles.get(card)])if(cache)for(const key of cache.keys())if(!liveKeys.has(key))cache.delete(key);
   const erosionImages=new Set();
-  for(const originalLayer of [...layers].reverse()){
-   const synced=animationSync.sample(originalLayer,speaking),layer=synced.layer;
-   if(!layer.enabled)continue;
+  for(let i=samples.length-1;i>=0;i--){
+   const synced=samples[i],layer=synced.layer;
    const mode=layer.activation||'always';
    const target=mode==='only'&&!speaking?0:1;
    const fades=speechOpacity.get(card)||new Map();
@@ -162,8 +177,8 @@ function frame(now){
    if(hasParticles){if(layer.plane==='front')frontVisible=true;else visible=true;}
   }
   finishPortraitErosionFrame(card,erosionImages);
-  canvas.hidden=!visible;
-  front.hidden=!frontVisible;
+  if(canvas.hidden!==!visible)canvas.hidden=!visible;
+  if(front.hidden!==!frontVisible)front.hidden=!frontVisible;
  }
 }
 Hooks.once('ready',()=>{
