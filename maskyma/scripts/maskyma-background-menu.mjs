@@ -10,7 +10,7 @@ import {createBackgroundPreviewDock} from './maskyma-background-preview-dock.mjs
 import {finishPortraitErosionFrame} from './maskyma-portrait-erosion.mjs';
 import {isPortraitEffect,portraitSettingKey,FLAME_LIMITS,flameSpeechOpacity} from './maskyma-flame-settings.mjs';
 import {drawFireAuraHD,drawGenieMirageHD,drawFirefliesHD,drawLivingFrostHD,drawDisintegrationHD,drawMagicWaveHD,drawLivingShadowHD,drawElectricAuraHD,drawSpectralBorderHD} from './maskyma-spectral-hd.mjs';
-import {drawEmbers,EMBER_COLORS,NATURAL_EMBER_COLORS} from './maskyma-embers.mjs';
+import {drawEmbers,EMBER_COLORS} from './maskyma-embers.mjs';
 import {drawSimpleMelody,MELODY_COLORS} from './maskyma-simple-melody.mjs';
 import {drawEffect} from './maskyma-ambient-lab.mjs';
 // Multi-layer background animation organizer with personal per-profile storage.
@@ -159,7 +159,7 @@ function organize(panel){
  const profileImage=wrapper.querySelector('.rp-background-profile-image');
  const profileInput=panel.querySelector('.rp-profile-editor [name="id"]');
  const profileId=()=>String(profileInput?.value||'').trim();
- let loadedId=null, savedLayers='[]', loading=false;
+ let loadedId=null, savedLayers='[]';
  let targetId=null, loadSerial=0;
  let saveQueue=Promise.resolve(), revision=0;
  const status=wrapper.querySelector('.rp-background-storage-status');
@@ -179,30 +179,37 @@ function organize(panel){
   id=String(id||'').trim();
   if(id===targetId&&id===loadedId&&JSON.stringify(normalizeLayers(items))===savedLayers)return;
   clearDraftLayers(loadedId);
+  // A later profile selection can supersede this load during either await.
   const token=++loadSerial;
   targetId=id;
   await saveQueue;
   if(token!==loadSerial)return;
-  loading=true;
-  try{
-   const store=await readStore();
-   if(token!==loadSerial)return;
-   items=normalizeLayers(id?store[id]:[]);
-   nextId=items.length+1;active=null;editor.hidden=true;picker.hidden=true;loadedId=id;panel.maskymaLayersDirty=false;savedLayers=JSON.stringify(items);
-   updatePortrait();
-   status.textContent=id?T('Animations du profil sélectionné chargées','Selected profile animations loaded'):T('Les animations seront enregistrées avec le profil.','Animations will be saved with the profile.');
-   render();
-  }finally{loading=false;}
+  const store=await readStore();
+  if(token!==loadSerial)return;
+  items=normalizeLayers(id?store[id]:[]);
+  nextId=items.length+1;
+  active=null;
+  editor.hidden=true;
+  picker.hidden=true;
+  loadedId=id;
+  panel.maskymaLayersDirty=false;
+  savedLayers=JSON.stringify(items);
+  updatePortrait();
+  status.textContent=id?T('Animations du profil sélectionné chargées','Selected profile animations loaded'):T('Les animations seront enregistrées avec le profil.','Animations will be saved with the profile.');
+  render();
  }
- async function saveForProfile(id){
+ async function saveForProfile(id,commit){
   id=String(id||'').trim();
   if(!id)throw new Error('Missing profile id');
   // Capture the complete edited state before any asynchronous operation or editor rerender.
   const snapshot=normalizeLayers(items);
   const currentRevision=revision;
   const job=async()=>{
-   const store=await readStore();
-   await game.user.setFlag('reactive-portraits',STORAGE_KEY,{...store,[id]:snapshot});
+   if(commit)await commit(snapshot);
+   else {
+    const store=await readStore();
+    await game.user.setFlag('reactive-portraits',STORAGE_KEY,{...store,[id]:snapshot});
+   }
    document.dispatchEvent(new CustomEvent('maskyma:ambient-saved',{detail:{profileId:id}}));
    if(targetId===loadedId){
     savedLayers=JSON.stringify(snapshot);
@@ -210,17 +217,18 @@ function organize(panel){
    }
    if(!panel.maskymaLayersDirty && targetId===loadedId){clearDraftLayers(id);status.textContent=T('Animations enregistrées','Animations saved');}
   };
-  saveQueue=saveQueue.then(job,job);
-  return saveQueue;
+  const pending=saveQueue.then(job);
+  // Report failures to this caller without poisoning subsequent loads or retries.
+  saveQueue=pending.catch(()=>{});
+  return pending;
  }
  // The primary profile Save action waits for this promise before closing the editor.
  // This also supports brand-new profiles, whose id is assigned only when saving.
  panel.addEventListener('maskyma:save-background-animations',event=>{
   const id=String(event.detail?.profileId||'').trim();
   event.detail.promise=(async()=>{
-   await saveQueue;
-   if(loadedId&&loadedId!==profileId())throw new Error('Profile background animations are still loading');
-   await saveForProfile(id);
+   if(targetId!==loadedId||(loadedId&&loadedId!==profileId()))throw new Error('Profile background animations are still loading');
+   await saveForProfile(id,event.detail.commit);
   })();
  });
  panel.querySelector('.rp-profile-editor')?.addEventListener('maskyma:profile-editor-selected',event=>{
