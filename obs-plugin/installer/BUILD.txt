@@ -1,0 +1,6 @@
+Go 1.27.5, Linux x64
+go install github.com/tc-hib/go-winres@v0.3.3
+$(go env GOPATH)/bin/go-winres make --arch amd64
+cp ../releases/1.1.3/Maskyma-OBS-v1.1.3-Windows-x64.zip payload.zip
+go test -buildvcs=false -v .
+GOOS=windows GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags="-H windowsgui -s -w" -o Installer.exe .
