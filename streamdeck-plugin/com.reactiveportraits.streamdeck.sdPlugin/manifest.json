@@ -2,7 +2,7 @@
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "UUID": "com.reactiveportraits.streamdeck",
   "Name": "Maskyma",
-  "Version": "1.1.4.0",
+  "Version": "1.2.4.1",
   "Author": "Maskyma",
   "Description": "Secure bidirectional control of Maskyma for Foundry VTT, with OBS native bridge detection and up to 100 Stream Deck favorites.",
   "Category": "Maskyma",
@@ -29,6 +29,22 @@
   ],
   "Actions": [
     {
+      "UUID": "com.reactiveportraits.streamdeck.expression",
+      "Name": "Expression du personnage",
+      "Tooltip": "Expression du personnage actif : contenu mis à jour automatiquement lors de la sélection d’un token.",
+      "Icon": "imgs/actions/profile",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/profile",
+          "TitleAlignment": "bottom",
+          "FontSize": 11
+        }
+      ]
+    },
+    {
       "UUID": "com.reactiveportraits.streamdeck.profile",
       "Name": "Profile",
       "Tooltip": "Activates a specific Maskyma profile.",
@@ -40,7 +56,7 @@
         {
           "Image": "imgs/actions/profile",
           "TitleAlignment": "bottom",
-          "FontSize": "11"
+          "FontSize": 11
         }
       ]
     },
@@ -56,7 +72,7 @@
         {
           "Image": "imgs/actions/slot",
           "TitleAlignment": "bottom",
-          "FontSize": "11"
+          "FontSize": 11
         }
       ]
     },
@@ -72,7 +88,7 @@
         {
           "Image": "imgs/actions/favorite",
           "TitleAlignment": "bottom",
-          "FontSize": "11"
+          "FontSize": 11
         }
       ]
     },
@@ -88,7 +104,7 @@
         {
           "Image": "imgs/actions/narrator",
           "TitleAlignment": "bottom",
-          "FontSize": "11"
+          "FontSize": 11
         }
       ]
     },
@@ -104,7 +120,7 @@
         {
           "Image": "imgs/actions/next-page",
           "TitleAlignment": "bottom",
-          "FontSize": "11"
+          "FontSize": 11
         }
       ]
     },
@@ -120,23 +136,7 @@
         {
           "Image": "imgs/actions/previous-page",
           "TitleAlignment": "bottom",
-          "FontSize": "11"
-        }
-      ]
-    },
-    {
-      "UUID": "com.reactiveportraits.streamdeck.temporary",
-      "Name": "Temporary Avatar",
-      "Tooltip": "Selects/releases a temporary avatar from a token.",
-      "Icon": "imgs/actions/temporary",
-      "Controllers": [
-        "Keypad"
-      ],
-      "States": [
-        {
-          "Image": "imgs/actions/temporary",
-          "TitleAlignment": "bottom",
-          "FontSize": "11"
+          "FontSize": 11
         }
       ]
     },
@@ -152,7 +152,7 @@
         {
           "Image": "imgs/actions/microphone",
           "TitleAlignment": "bottom",
-          "FontSize": "11"
+          "FontSize": 11
         }
       ]
     }

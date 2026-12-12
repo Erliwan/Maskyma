@@ -28,7 +28,8 @@ function saveGlobal(next){ globalSettings={...globalSettings,...next}; send({eve
 function action(){return actionInfo?.action||""}
 function field(label,options,value,key){return `<div class="row"><label>${label}</label><select data-key="${key}">${options.map(o=>`<option value="${o.value}" ${String(o.value)===String(value)?"selected":""}>${o.label}</option>`).join("")}</select></div>`}
 function render(){const a=action(),s=settings();let html="";
- if(a.endsWith(".slot")) html=field("Current page slot",Array.from({length:10},(_,i)=>({value:i+1,label:`Slot ${i+1}`})),s.slot||1,"slot");
+ if(a.endsWith(".expression")) html=field("Expression du personnage actif",Array.from({length:100},(_,i)=>({value:i+1,label:i===0?"1 — Portrait par défaut":`Expression ${i}`})),s.slot||1,"slot")+'<p class="hint">Placez plusieurs touches et choisissez un numéro différent sur chacune. Elles suivent automatiquement le personnage actif dans Foundry. Les emplacements sans expression restent vides.</p>';
+ else if(a.endsWith(".slot")) html=field("Current page slot",Array.from({length:10},(_,i)=>({value:i+1,label:`Slot ${i+1}`})),s.slot||1,"slot");
  else if(a.endsWith(".favorite")) html=field("Permanent favorite",Array.from({length:100},(_,i)=>({value:i+1,label:`Favorite ${i+1}`})),s.slot||1,"slot");
  else if(a.endsWith(".profile")){const list=window.catalog?.profiles||[];html=field("Profile",[{value:"",label:"Choose a profile…"},...list.map(p=>({value:p.id,label:p.name||p.displayName||p.id}))],s.profileId||"","profileId");}
  else if(a.endsWith(".temporary")) html=field("Action",[{value:"toggle",label:"Select / release"},{value:"use",label:"Use selected token"},{value:"release",label:"Release temporary avatar"}],s.mode||"toggle","mode");
