@@ -1,0 +1,22 @@
+/* Maskyma Stream 0.2.3 — integrated Core configuration */
+#rp-config .ms-stream-grid{padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start;overflow:auto;height:100%;box-sizing:border-box}
+#rp-config .ms-card{min-width:0;display:flex;flex-direction:column;gap:12px}
+#rp-config .ms-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(255,255,255,.08);padding-bottom:10px}
+#rp-config .ms-card-head h3{margin:0 0 3px;display:flex;align-items:center;gap:7px}
+#rp-config .ms-card-head small{opacity:.68}
+#rp-config .ms-status{font-size:12px;white-space:nowrap;padding:5px 8px;border-radius:999px;background:rgba(255,255,255,.06)}
+#rp-config .ms-status i{font-size:8px;margin-right:5px}.ms-status.ok i{color:#55d889}.ms-status.warn i{color:#e3aa4b}.ms-status.off i{color:#777}
+#rp-config .ms-form-grid{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+#rp-config .ms-form-grid label{min-width:0}#rp-config .ms-form-grid input,#rp-config .ms-form-grid select{width:100%;box-sizing:border-box;margin-top:4px}
+#rp-config .ms-token-row{display:grid;grid-template-columns:1fr auto;gap:5px;align-items:end}#rp-config .ms-token-row button{height:32px;margin-top:4px}
+#rp-config .ms-inline-actions,#rp-config .ms-savebar{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+#rp-config .ms-details{border-top:1px solid rgba(255,255,255,.08);padding-top:8px}#rp-config .ms-details summary{cursor:pointer;font-weight:600}
+#rp-config .ms-options{margin-top:10px}.ms-savebar{grid-column:1/-1;padding:4px 0}.ms-savebar span{margin-right:auto;opacity:.75}
+@media(max-width:900px){#rp-config .ms-stream-grid{grid-template-columns:1fr}#rp-config .ms-savebar{grid-column:1}.ms-form-grid{grid-template-columns:1fr!important}}
+
+#rp-config .ms-grid-actions{align-self:end;justify-content:flex-end;min-height:32px}
+#rp-config .ms-grid-actions button{white-space:nowrap}
+
+/* Stream adds a fifth Core tab: share the whole navigation width evenly. */
+#rp-config[data-maskyma-stream-integrated="1"] .rp-config-tabs{display:flex;width:100%}
+#rp-config[data-maskyma-stream-integrated="1"] .rp-config-tabs>button{flex:1 1 0;min-width:0}

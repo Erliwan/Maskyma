@@ -1,0 +1,160 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.reactiveportraits.streamdeck",
+  "Name": "Maskyma",
+  "Version": "1.1.4.0",
+  "Author": "Maskyma",
+  "Description": "Secure bidirectional control of Maskyma for Foundry VTT, with OBS native bridge detection and up to 100 Stream Deck favorites.",
+  "Category": "Maskyma",
+  "CategoryIcon": "imgs/plugin/category-icon",
+  "Icon": "imgs/plugin/marketplace",
+  "CodePath": "bin/plugin.js",
+  "PropertyInspectorPath": "ui/property-inspector.html",
+  "SDKVersion": 2,
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "Nodejs": {
+    "Version": "24"
+  },
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    },
+    {
+      "Platform": "mac",
+      "MinimumVersion": "13"
+    }
+  ],
+  "Actions": [
+    {
+      "UUID": "com.reactiveportraits.streamdeck.profile",
+      "Name": "Profile",
+      "Tooltip": "Activates a specific Maskyma profile.",
+      "Icon": "imgs/actions/profile",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/profile",
+          "TitleAlignment": "bottom",
+          "FontSize": "11"
+        }
+      ]
+    },
+    {
+      "UUID": "com.reactiveportraits.streamdeck.slot",
+      "Name": "Session Slot",
+      "Tooltip": "Activates slot 1 to 10 on the current page.",
+      "Icon": "imgs/actions/slot",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/slot",
+          "TitleAlignment": "bottom",
+          "FontSize": "11"
+        }
+      ]
+    },
+    {
+      "UUID": "com.reactiveportraits.streamdeck.favorite",
+      "Name": "Favorite",
+      "Tooltip": "Activates a permanent favorite from 1 to 100.",
+      "Icon": "imgs/actions/favorite",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/favorite",
+          "TitleAlignment": "bottom",
+          "FontSize": "11"
+        }
+      ]
+    },
+    {
+      "UUID": "com.reactiveportraits.streamdeck.narrator",
+      "Name": "Narrator",
+      "Tooltip": "Returns to the Narrator profile.",
+      "Icon": "imgs/actions/narrator",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/narrator",
+          "TitleAlignment": "bottom",
+          "FontSize": "11"
+        }
+      ]
+    },
+    {
+      "UUID": "com.reactiveportraits.streamdeck.next-page",
+      "Name": "Next Slot Page",
+      "Tooltip": "Moves to the next page of the Foundry session slot bar.",
+      "Icon": "imgs/actions/next-page",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/next-page",
+          "TitleAlignment": "bottom",
+          "FontSize": "11"
+        }
+      ]
+    },
+    {
+      "UUID": "com.reactiveportraits.streamdeck.previous-page",
+      "Name": "Previous Slot Page",
+      "Tooltip": "Moves to the previous page of the Foundry session slot bar.",
+      "Icon": "imgs/actions/previous-page",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/previous-page",
+          "TitleAlignment": "bottom",
+          "FontSize": "11"
+        }
+      ]
+    },
+    {
+      "UUID": "com.reactiveportraits.streamdeck.temporary",
+      "Name": "Temporary Avatar",
+      "Tooltip": "Selects/releases a temporary avatar from a token.",
+      "Icon": "imgs/actions/temporary",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/temporary",
+          "TitleAlignment": "bottom",
+          "FontSize": "11"
+        }
+      ]
+    },
+    {
+      "UUID": "com.reactiveportraits.streamdeck.microphone",
+      "Name": "Microphone",
+      "Tooltip": "Controls the Maskyma microphone.",
+      "Icon": "imgs/actions/microphone",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/microphone",
+          "TitleAlignment": "bottom",
+          "FontSize": "11"
+        }
+      ]
+    }
+  ]
+}

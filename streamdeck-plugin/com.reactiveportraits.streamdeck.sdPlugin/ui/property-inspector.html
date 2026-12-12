@@ -1,0 +1,51 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#2d2d2d;color:#eee;margin:12px;font-size:13px}.row{margin:0 0 12px}label{display:block;margin-bottom:5px;color:#ccc}select,input{width:100%;box-sizing:border-box;background:#3c3c3c;color:#fff;border:1px solid #666;border-radius:4px;padding:7px}.status{padding:7px 9px;border-radius:4px;background:#252525;border-left:3px solid #ae0835;margin-bottom:12px}.status.ok{border-color:#4c8}.hint{color:#aaa;font-size:11px;line-height:1.4}.security{border-top:1px solid #555;padding-top:12px;margin-top:12px}.actions{display:flex;gap:6px;margin-top:6px}.actions button{flex:1;background:#ae0835;color:#fff;border:1px solid #cf4a70;border-radius:4px;padding:7px;cursor:pointer}.actions button:hover{background:#c10d40}.warn{color:#f0bd66}.origin{word-break:break-all;color:#bbb;font-size:11px;margin-top:6px}
+</style></head>
+<body>
+<div id="status" class="status">Bridge: searching…</div><div id="obsStatus" class="status">OBS: searching…</div><div id="fields"></div>
+<div class="security">
+  <label>Bridge security key</label>
+  <input id="bridgeSecret" type="password" readonly value="" placeholder="Loading…">
+  <div class="actions"><button id="copySecret">Copy key</button><button id="toggleSecret">Show</button></div>
+  <div class="actions"><button id="regenSecret">Regenerate key</button><button id="resetOrigin">Reset origin</button></div>
+  <div class="hint">Copy this key into Foundry: <b>Configure my portraits and HUD → Stream Deck → Security key</b>. Regenerating it disconnects the bridge until the new key is copied into Foundry.</div>
+  <div id="origin" class="origin">Authorized Foundry origin: none</div>
+</div>
+<div class="hint" style="margin-top:12px">The Stream Deck bridge listens only on 127.0.0.1:17890. The native OBS plugin uses 127.0.0.1:17891; both can run at the same time. Foundry requests to the Stream Deck bridge must be authenticated.</div>
+<script>
+let websocket, uuid, actionInfo={}, globalSettings={};
+let lastCatalogSignature = "";
+function send(msg){ if(websocket?.readyState===1) websocket.send(JSON.stringify(msg)); }
+function connectElgatoStreamDeckSocket(inPort,inUUID,inRegisterEvent,inInfo,inActionInfo){
+ uuid=inUUID; actionInfo=JSON.parse(inActionInfo||"{}"); websocket=new WebSocket(`ws://127.0.0.1:${inPort}`);
+ websocket.onopen=()=>{send({event:inRegisterEvent,uuid:inUUID});send({event:"getGlobalSettings",context:uuid});render();};
+ websocket.onmessage=(ev)=>{let m;try{m=JSON.parse(ev.data)}catch{return}if(m.event==="didReceiveGlobalSettings"){globalSettings=m.payload?.settings||{};renderSecurity();refresh();}};
+}
+function settings(){return actionInfo?.payload?.settings||{}}
+function save(next){ actionInfo.payload=actionInfo.payload||{}; actionInfo.payload.settings={...settings(),...next}; send({event:"setSettings",context:uuid,payload:actionInfo.payload.settings}); }
+function saveGlobal(next){ globalSettings={...globalSettings,...next}; send({event:"setGlobalSettings",context:uuid,payload:globalSettings}); renderSecurity(); setTimeout(refresh,100); }
+function action(){return actionInfo?.action||""}
+function field(label,options,value,key){return `<div class="row"><label>${label}</label><select data-key="${key}">${options.map(o=>`<option value="${o.value}" ${String(o.value)===String(value)?"selected":""}>${o.label}</option>`).join("")}</select></div>`}
+function render(){const a=action(),s=settings();let html="";
+ if(a.endsWith(".slot")) html=field("Current page slot",Array.from({length:10},(_,i)=>({value:i+1,label:`Slot ${i+1}`})),s.slot||1,"slot");
+ else if(a.endsWith(".favorite")) html=field("Permanent favorite",Array.from({length:100},(_,i)=>({value:i+1,label:`Favorite ${i+1}`})),s.slot||1,"slot");
+ else if(a.endsWith(".profile")){const list=window.catalog?.profiles||[];html=field("Profile",[{value:"",label:"Choose a profile…"},...list.map(p=>({value:p.id,label:p.name||p.displayName||p.id}))],s.profileId||"","profileId");}
+ else if(a.endsWith(".temporary")) html=field("Action",[{value:"toggle",label:"Select / release"},{value:"use",label:"Use selected token"},{value:"release",label:"Release temporary avatar"}],s.mode||"toggle","mode");
+ else if(a.endsWith(".microphone")) html=field("Action",[{value:"toggle",label:"Toggle on / off"},{value:"on",label:"Enable"},{value:"off",label:"Disable"}],s.mode||"toggle","mode");
+ else html='<div class="row">This action requires no settings.</div>';
+ document.getElementById("fields").innerHTML=html; document.querySelectorAll("select[data-key]").forEach(el=>el.addEventListener("change",()=>save({[el.dataset.key]:el.value})));
+}
+function renderSecurity(){ const secret=globalSettings.bridgeSecret||""; document.getElementById("bridgeSecret").value=secret; document.getElementById("origin").textContent=`Authorized Foundry origin: ${globalSettings.trustedOrigin||"none"}`; }
+function newSecret(){const a=new Uint8Array(32);crypto.getRandomValues(a);return [...a].map(b=>b.toString(16).padStart(2,"0")).join("")}
+function catalogSignature(state){ const profiles=(state?.profiles||[]).map(p=>[p.id,p.name,p.displayName]); return JSON.stringify(profiles); }
+async function refresh(){
+ const secret=globalSettings.bridgeSecret||""; if(!secret){document.getElementById("status").textContent="Bridge: security key unavailable";return setTimeout(refresh,1200)}
+ try{ const r=await fetch("http://127.0.0.1:17890/status",{cache:"no-store",headers:{Authorization:`Bearer ${secret}`,"X-Maskyma-Protocol":"2"}}); if(!r.ok)throw new Error(String(r.status)); const d=await r.json(); const nextCatalog=d.state||{}; const nextSignature=catalogSignature(nextCatalog); window.catalog=nextCatalog; const st=document.getElementById("status"); st.className="status "+(d.foundryConnected?"ok":""); st.textContent=d.foundryConnected?`Stream Deck bridge v${d.bridgeVersion}: Foundry connected`:`Stream Deck bridge v${d.bridgeVersion}: Foundry not detected`; const obs=document.getElementById("obsStatus"); obs.className="status "+(d.obsConnected?"ok":""); obs.textContent=d.obsConnected?"OBS native plugin: connected on port 17891":"OBS native plugin: not detected on port 17891"; if(action().endsWith(".profile")&&nextSignature!==lastCatalogSignature&&document.activeElement?.tagName!=="SELECT")render(); lastCatalogSignature=nextSignature; }
+ catch{document.getElementById("status").textContent="Bridge: plugin or authentication unavailable";} setTimeout(refresh,1000);
+}
+document.getElementById("copySecret").addEventListener("click",async()=>{const v=document.getElementById("bridgeSecret").value;if(!v)return;try{await navigator.clipboard.writeText(v)}catch{const el=document.getElementById("bridgeSecret");el.type="text";el.select();document.execCommand("copy");el.type="password"}});
+document.getElementById("toggleSecret").addEventListener("click",()=>{const el=document.getElementById("bridgeSecret");el.type=el.type==="password"?"text":"password";document.getElementById("toggleSecret").textContent=el.type==="password"?"Show":"Hide"});
+document.getElementById("regenSecret").addEventListener("click",()=>{if(confirm("Regenerate the security key? You will need to copy the new key into Foundry."))saveGlobal({bridgeSecret:newSecret(),trustedOrigin:""})});
+document.getElementById("resetOrigin").addEventListener("click",()=>saveGlobal({trustedOrigin:""}));
+</script></body></html>

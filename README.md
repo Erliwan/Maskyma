@@ -4,19 +4,17 @@
 
 This public repository is reserved for **official releases**. Development work and experimental branches are maintained separately in a private repository.
 
-## Components
+## Stable releases
 
-| Component | Directory | Purpose |
+Each component is distributed separately. Select the ZIP for your application.
+
+| Component | Stable version | Package |
 | --- | --- | --- |
-| Maskyma | [`maskyma/`](maskyma/) | Foundry VTT module |
-| Stream Deck plugin | [`streamdeck-plugin/`](streamdeck-plugin/) | Stream Deck integration |
-| OBS Studio plugin | [`obs-plugin/`](obs-plugin/) | OBS Studio integration |
+| [Maskyma for Foundry VTT](maskyma/) | [1.3.1 RC2](https://github.com/Erliwan/Maskyma/releases/tag/foundry/v1.3.1-rc2) | [Download ZIP](maskyma/releases/Maskyma-Foundry-v1.3.1-rc2.zip) |
+| [Maskyma for OBS Studio](obs-plugin/) | [1.1.2](https://github.com/Erliwan/Maskyma/releases/tag/obs/v1.1.2) | [Download ZIP](obs-plugin/releases/Maskyma-OBS-v1.1.2-Windows-x64.zip) |
+| [Maskyma for Stream Deck](streamdeck-plugin/) | [1.1.4](https://github.com/Erliwan/Maskyma/releases/tag/streamdeck/v1.1.4) | [Download ZIP](streamdeck-plugin/releases/Maskyma-StreamDeck-v1.1.4.zip) |
 
-Each component can have its own version and release package. The presence of a directory does not mean a downloadable release is already available.
-
-## Downloads
-
-Official packages will be published through the [GitHub Releases](../../releases) page when available. Avoid downloading unofficial or repackaged versions.
+[All official releases](https://github.com/Erliwan/Maskyma/releases)
 
 ## Community and support
 
