@@ -9,7 +9,7 @@ const MAX_BODY = 2 * 1024 * 1024;
 const MAX_COMMANDS = 500;
 const MAX_REQUESTS_PER_SECOND = 60;
 const PROTOCOL = 2;
-const BRIDGE_VERSION = "1.1.4";
+const BRIDGE_VERSION = "1.2.4";
 const OBS_HOST = "127.0.0.1";
 const OBS_PORT = 17891;
 
@@ -59,8 +59,12 @@ function applyGlobalSettings(settings = {}) {
 function validCommand(command) {
   if (!command || typeof command !== "object" || Array.isArray(command)) return null;
   const type = safeString(command.type, 64);
-  const noArgs = new Set(["activateNarrator","nextShortcutPage","previousShortcutPage","toggleTemporaryAvatar","useSelectedToken","releaseTemporaryAvatar","toggleMicrophone","enableMicrophone","disableMicrophone","requestState"]);
+  const noArgs = new Set(["activateNarrator","nextShortcutPage","previousShortcutPage","toggleMicrophone","enableMicrophone","disableMicrophone","requestState"]);
   if (noArgs.has(type)) return { type };
+  if (type === "activateExpression") {
+    const profileId=safeString(command.profileId,128),characterId=safeString(command.characterId,128),revision=Number(command.revision);
+    return profileId && characterId && Number.isSafeInteger(revision) && revision>=0 ? {type,profileId,characterId,revision} : null;
+  }
   if (type === "activateProfile") {
     const profileId = safeString(command.profileId, 128); return profileId ? { type, profileId } : null;
   }
@@ -111,6 +115,7 @@ function sanitizeState(body) {
     protocol: PROTOCOL,
     moduleVersion: safeString(body.moduleVersion, 32), foundryVersion: safeString(body.foundryVersion, 32),
     userId: safeString(body.userId, 128), userName: safeString(body.userName, 128), isGM:Boolean(body.isGM),
+    expressionContext: {characterId:safeString(body.expressionContext?.characterId,128), revision:Math.max(0,Number(body.expressionContext?.revision)||0), expressions:Array.isArray(body.expressionContext?.expressions)?body.expressionContext.expressions.slice(0,100).map(sanitizeProfile).filter(Boolean):[]},
     activeProfile, shortcutPage: Math.max(1, Math.min(10, Number(body.shortcutPage)||1)), shortcuts, favorites, profiles,
     microphoneEnabled:Boolean(body.microphoneEnabled), temporaryAvatarActive:Boolean(body.temporaryAvatarActive), timestamp:Number(body.timestamp)||Date.now()
   };
@@ -186,16 +191,21 @@ async function imageDataForProfile(p) {
   } catch { return ""; }
 }
 
+function expressionFor(ctx) { return bridge.state?.expressionContext?.expressions?.[Math.min(100,Math.max(1,Number(actionSettings(ctx).slot||1)))-1] || null; }
 function actionSettings(ctx) { return ctx.settings || {}; }
 function updateContext(context) {
   const ctx = SD.contexts.get(context); if (!ctx) return;
   const action = ctx.action;
   const settings = actionSettings(ctx);
   const page = Number(bridge.state?.shortcutPage || 1);
-  const isTemp = Boolean(bridge.state?.temporaryAvatarActive);
   const mic = Boolean(bridge.state?.microphoneEnabled);
   let title = "", image = "";
-  if (action.endsWith(".slot")) {
+  if (action.endsWith(".expression")) {
+    const p=expressionFor(ctx),c=bridge.state?.expressionContext;
+    title=p?`${p.id===activeId()?"● ":""}${profileLabel(p)}`:"—";
+    image=p?.icon||"";
+    ctx.expressionCommand=p?{type:"activateExpression",profileId:p.id,characterId:c.characterId,revision:c.revision}:null;
+  } else if (action.endsWith(".slot")) {
     const slot = Math.min(10, Math.max(1, Number(settings.slot || 1)));
     const p = getSlot(slot); const active = p && p.id === activeId();
     title = p ? `${active ? "● " : ""}${profileLabel(p)}` : `Slot ${slot}`;
@@ -217,17 +227,17 @@ function updateContext(context) {
   }
   else if (action.endsWith(".next-page")) title = `Page ${page}\n▲`;
   else if (action.endsWith(".previous-page")) title = `▼\nPage ${page}`;
-  else if (action.endsWith(".temporary")) title = `${isTemp ? "● " : ""}Avatar\ntemp.`;
   else if (action.endsWith(".microphone")) title = `Micro\n${mic ? "ON" : "OFF"}`;
   setTitle(context, title);
 
-  const profile = action.endsWith(".slot") ? getSlot(Math.min(10, Math.max(1, Number(settings.slot || 1)))) : action.endsWith(".favorite") ? getFavorite(Math.min(100, Math.max(1, Number(settings.slot || 1)))) : action.endsWith(".profile") ? getProfile(settings.profileId) : action.endsWith(".narrator") ? bridge.state?.profiles?.find(x => x.isNarrator) : null;
+  const profile = action.endsWith(".expression") ? expressionFor(ctx) : action.endsWith(".slot") ? getSlot(Math.min(10, Math.max(1, Number(settings.slot || 1)))) : action.endsWith(".favorite") ? getFavorite(Math.min(100, Math.max(1, Number(settings.slot || 1)))) : action.endsWith(".profile") ? getProfile(settings.profileId) : action.endsWith(".narrator") ? bridge.state?.profiles?.find(x => x.isNarrator) : null;
   const desiredImageKey = image ? `icon:${image}` : profile?.imageUrl ? `url:${profile.imageUrl}` : "default";
 
   // Differential image updates: keep the currently rendered portrait while a
   // replacement is loading, and do nothing when the desired image is unchanged.
   // This prevents the brief empty/default frame that used to appear on state pushes.
   if (ctx.imageKey !== desiredImageKey) {
+    if (action.endsWith(".expression")) setImage(context, "");
     const requestKey = desiredImageKey;
     ctx.imageKey = requestKey;
     if (image) {
@@ -246,16 +256,13 @@ function updateAllContexts() { for (const context of SD.contexts.keys()) updateC
 
 function commandFor(ctx) {
   const a = ctx.action, s = actionSettings(ctx);
+  if (a.endsWith(".expression")) return ctx.expressionCommand || null;
   if (a.endsWith(".slot")) return { type: "activateShortcut", slot: Math.min(10, Math.max(1, Number(s.slot || 1))) };
   if (a.endsWith(".favorite")) return { type: "activateFavorite", slot: Math.min(100, Math.max(1, Number(s.slot || 1))) };
   if (a.endsWith(".profile")) return s.profileId ? { type: "activateProfile", profileId: s.profileId } : null;
   if (a.endsWith(".narrator")) return { type: "activateNarrator" };
   if (a.endsWith(".next-page")) return { type: "nextShortcutPage" };
   if (a.endsWith(".previous-page")) return { type: "previousShortcutPage" };
-  if (a.endsWith(".temporary")) {
-    const mode = s.mode || "toggle";
-    return mode === "use" ? { type: "useSelectedToken" } : mode === "release" ? { type: "releaseTemporaryAvatar" } : { type: "toggleTemporaryAvatar" };
-  }
   if (a.endsWith(".microphone")) {
     const mode = s.mode || "toggle";
     return mode === "on" ? { type: "enableMicrophone" } : mode === "off" ? { type: "disableMicrophone" } : { type: "toggleMicrophone" };

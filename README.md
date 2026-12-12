@@ -6,14 +6,14 @@ This public repository is reserved for **official releases**. Development work a
 
 ## Official releases
 
-Each component is distributed separately. Select the ZIP for your application.
+Each component is distributed separately. Download the ZIP for Foundry or OBS, or double-click the Stream Deck installer after downloading it.
 
 | Component | Version | Package |
 | --- | --- | --- |
 | [Maskyma for Foundry VTT](maskyma/) | [1.3.3](https://github.com/Erliwan/Maskyma/releases/tag/foundry/v1.3.3) · Current version for testing | [Download ZIP](maskyma/releases/Maskyma-Foundry-v1.3.3.zip) |
 | [Maskyma for Foundry VTT](maskyma/) | [1.3.2](https://github.com/Erliwan/Maskyma/releases/tag/foundry/v1.3.2) · Stable fallback | [Download ZIP](maskyma/releases/Maskyma-Foundry-v1.3.2.zip) |
 | [Maskyma for OBS Studio](obs-plugin/) | [1.1.2](https://github.com/Erliwan/Maskyma/releases/tag/obs/v1.1.2) | [Download ZIP](obs-plugin/releases/Maskyma-OBS-v1.1.2-Windows-x64.zip) |
-| [Maskyma for Stream Deck](streamdeck-plugin/) | [1.1.4](https://github.com/Erliwan/Maskyma/releases/tag/streamdeck/v1.1.4) | [Download ZIP](streamdeck-plugin/releases/Maskyma-StreamDeck-v1.1.4.zip) |
+| [Maskyma for Stream Deck](streamdeck-plugin/) | [1.2.4.1](https://github.com/Erliwan/Maskyma/releases/tag/streamdeck/v1.2.4.1) | [Installer.streamDeckPlugin](https://github.com/Erliwan/Maskyma/raw/refs/heads/main/streamdeck-plugin/releases/1.2.4.1/Installer.streamDeckPlugin) |
 
 [All official releases](https://github.com/Erliwan/Maskyma/releases)
 
