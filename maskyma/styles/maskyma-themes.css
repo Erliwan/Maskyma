@@ -1,0 +1,272 @@
+/* Apply to both configuration and the separate profile library, not Foundry globally. */
+:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) {
+  color:var(--mt-ink) !important;
+  border:1px solid var(--mt-line) !important;
+  background:radial-gradient(ellipse at 58% 0%,var(--mt-glow),transparent 50%),var(--mt-bg) !important;
+  box-shadow:0 18px 45px rgba(0,0,0,.42),inset 0 0 0 1px color-mix(in srgb,var(--mt-highlight) 12%,transparent) !important;
+}
+:root[data-maskyma-theme] #rp-config::before {background:radial-gradient(ellipse 45% 30% at 20% 20%,var(--mt-glow),transparent 100%),radial-gradient(ellipse 45% 30% at 82% 30%,var(--mt-glow),transparent 100%) !important;}
+:root[data-maskyma-theme] #rp-config .rp-config-header {background:radial-gradient(ellipse at 50% 0%,var(--mt-glow),transparent 72%) !important;border-bottom-color:var(--mt-line) !important;}
+:root[data-maskyma-theme] #rp-config :is(.rp-config-tabs,.rp-editor-tabs) {background:var(--mt-surface) !important;border-color:var(--mt-line) !important;}
+:root[data-maskyma-theme] #rp-config :is(.rp-config-tabs,.rp-editor-tabs) button:not(.active) {background:var(--mt-panel) !important;border-color:var(--mt-line) !important;color:var(--mt-ink) !important;}
+:root[data-maskyma-theme] #rp-config :is(.rp-config-tabs,.rp-editor-tabs) button.active {background:linear-gradient(160deg,var(--mt-accent),color-mix(in srgb,var(--mt-accent) 65%,var(--mt-bg))) !important;border-color:var(--mt-highlight) !important;color:var(--mt-accent-ink) !important;box-shadow:0 0 12px var(--mt-glow) !important;}
+:root[data-maskyma-theme] #rp-config :is(.rp-config-column,.rp-section,.rp-editor-themed-card,.rp-category-section.rp-editor-themed-card,.rp-editor-options.rp-editor-themed-card,.rp-profile-editor,.rp-profile-animation-section,.rp-animation-control,.rp-halo-heading) {background:linear-gradient(135deg,var(--mt-panel),var(--mt-surface)) !important;border-color:var(--mt-line) !important;color:var(--mt-ink) !important;}
+:root[data-maskyma-theme] #rp-config .rp-editor-themed-card::before {background:radial-gradient(ellipse at 40% 0%,var(--mt-glow),transparent 75%) !important;}
+:root[data-maskyma-theme] #rp-config :is(.rp-column-title,.rp-column-title h3,.rp-editor-themed-card > h4,.rp-editor-themed-card > h4 i,.rp-profile-animation-section h4,.rp-animation-section-title) {color:var(--mt-ink) !important;border-color:var(--mt-line) !important;}
+:root[data-maskyma-theme] #rp-config :is(input[type="text"],input[type="number"],input[type="search"],select,textarea) {background:var(--mt-field) !important;color:var(--mt-ink) !important;border-color:var(--mt-line) !important;}
+:root[data-maskyma-theme] #rp-config :is(input,textarea)::placeholder {color:var(--mt-muted) !important;opacity:.85;}
+:root[data-maskyma-theme] #rp-config :is(.rp-profile-list button,.rp-profile-list-scroll button,.rp-preview-animation-button,.rp-profile-actions button,.rp-config-actions button,.rp-image-url-thumb) {border-color:var(--mt-line) !important;background:var(--mt-surface) !important;color:var(--mt-ink) !important;}
+:root[data-maskyma-theme] #rp-config :is(.rp-profile-list button,.rp-profile-list-scroll button):hover {border-color:var(--mt-highlight) !important;}
+:root[data-maskyma-theme] #rp-config :is(.rp-animation-test-button,.rp-preview-animation-button[aria-pressed="true"]) {background:var(--mt-accent) !important;color:var(--mt-accent-ink) !important;}
+:root[data-maskyma-theme] #rp-config .rp-profile-actions {background:var(--mt-surface) !important;border-color:var(--mt-line) !important;}
+:root[data-maskyma-theme] #rp-config :is(.rp-help,.rp-field-hint) {color:var(--mt-muted) !important;}
+:root[data-maskyma-theme] #rp-config :is(input,button,select):focus-visible {outline:2px solid var(--mt-highlight) !important;outline-offset:2px;}
+:root[data-maskyma-theme] #rp-config :is(.rp-tab-scroll,.rp-profile-list-scroll,.rp-editor-tab-panel) {scrollbar-color:var(--mt-accent) transparent;}
+/* Library window uses the exact same palette, including favorites and active profile. */
+:root[data-maskyma-theme] #rp-profiles-menu :is(.rp-menu-header,.rp-library-subtitle) {color:var(--mt-ink) !important;border-color:var(--mt-line) !important;}
+:root[data-maskyma-theme] #rp-profiles-menu :is(.rp-library-toolbar input,.rp-library-toolbar select) {background:var(--mt-field) !important;color:var(--mt-ink) !important;border-color:var(--mt-line) !important;}
+:root[data-maskyma-theme] #rp-profiles-menu .rp-library-card {background:var(--mt-panel) !important;border-color:var(--mt-line) !important;}
+:root[data-maskyma-theme] #rp-profiles-menu .rp-library-card.active {border-color:var(--mt-highlight) !important;box-shadow:0 0 0 1px var(--mt-highlight),0 0 15px var(--mt-glow) !important;}
+:root[data-maskyma-theme] #rp-profiles-menu :is(.rp-library-activate,.rp-library-card button,.rp-library-footer button,.rp-library-collapse) {color:var(--mt-ink) !important;}
+:root[data-maskyma-theme] #rp-profiles-menu .rp-library-footer {border-color:var(--mt-line) !important;}
+:root[data-maskyma-theme] #rp-profiles-menu .rp-library-footer button {background:var(--mt-surface) !important;border-color:var(--mt-line) !important;}
+:root[data-maskyma-theme] #rp-profiles-menu .rp-library-subtitle i {color:var(--mt-highlight) !important;}
+/* Materials and common finish: restrained ornament, crisp selected controls. */
+:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) {
+ background:radial-gradient(ellipse at 85% 0%,var(--mt-glow),transparent 65%),linear-gradient(125deg,var(--mt-bg),var(--mt-surface)) !important;
+ border-color:var(--mt-highlight) !important;
+ box-shadow:0 16px 40px #0006,inset 0 0 0 2px var(--mt-bg),inset 0 0 0 3px var(--mt-line) !important;
+}
+:root[data-maskyma-theme] #rp-config::before {background:none !important;}
+:root[data-maskyma-theme] :is(#rp-config .rp-config-header,#rp-profiles-menu .rp-menu-header) {
+ background:var(--mt-texture) center/cover,var(--mt-surface) !important;
+ border-bottom:1px solid var(--mt-highlight) !important;
+ box-shadow:inset 0 1px 0 color-mix(in srgb,var(--mt-highlight) 30%,transparent);
+}
+:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) :is(.rp-maskyma-title,.rp-maskyma-version,.rp-maskyma-subtitle) {color:var(--mt-ink) !important;text-shadow:0 1px 2px var(--mt-bg) !important;}
+:root[data-maskyma-theme] #rp-profiles-menu > .rp-window-close,
+:root[data-maskyma-theme] #rp-config button {
+ background:linear-gradient(180deg,var(--mt-panel),var(--mt-surface)) !important;
+ color:var(--mt-ink) !important;border-color:var(--mt-line) !important;
+ box-shadow:inset 0 1px 0 color-mix(in srgb,var(--mt-highlight) 15%,transparent);
+}
+:root[data-maskyma-theme] #rp-config :is(button.active,button[aria-selected="true"],button[data-action="saveProfile"],button[data-action="saveAppearance"],button[data-ms-action="save"],.rp-animation-test-button,.rp-background-confirm) {
+ background:linear-gradient(180deg,color-mix(in srgb,var(--mt-accent) 78%,var(--mt-highlight)),var(--mt-accent) 35%,color-mix(in srgb,var(--mt-accent) 55%,var(--mt-bg))) !important;
+ color:var(--mt-accent-ink) !important;border-color:var(--mt-highlight) !important;
+ box-shadow:inset 0 1px 2px color-mix(in srgb,var(--mt-highlight) 65%,transparent),0 0 9px var(--mt-glow) !important;
+}
+:root[data-maskyma-theme] #rp-profiles-menu > .rp-window-close:hover,
+:root[data-maskyma-theme] #rp-config button:hover {border-color:var(--mt-highlight) !important;}
+:root[data-maskyma-theme] #rp-config :is(.rp-background-section,.rp-background-heading,.rp-background-editor,.rp-background-row,.rp-melody-settings,.rp-animation-section-heading,.rp-profile-animation-section,.rp-halo-heading,.ms-card) {
+ color:var(--mt-ink) !important;border-color:var(--mt-line) !important;
+ background:linear-gradient(115deg,var(--mt-panel),var(--mt-surface)) !important;
+}
+:root[data-maskyma-theme] #rp-config :is(h2,h3,h4,label,summary,output) {color:var(--mt-ink);}
+:root[data-maskyma-theme] #rp-config :is(.rp-help,.rp-field-hint,.rp-background-hint,small) {color:var(--mt-muted) !important;}
+:root[data-maskyma-theme] #rp-config :is(input,select,textarea) {accent-color:var(--mt-highlight);}
+:root[data-maskyma-theme] #rp-config input[type="range"] {accent-color:var(--mt-highlight);}
+:root[data-maskyma-theme] #rp-config input[type="range"]::-webkit-slider-thumb {background:var(--mt-highlight);border-color:var(--mt-line);box-shadow:0 0 5px var(--mt-glow);}
+:root[data-maskyma-theme] #rp-config input[type="range"]::-moz-range-thumb {background:var(--mt-highlight);border-color:var(--mt-line);}
+:root[data-maskyma-theme] #rp-config select option {background:var(--mt-field);color:var(--mt-ink);}
+:root[data-maskyma-theme] #rp-config :is(.rp-profile-animation-section,.rp-background-heading)::before {background:linear-gradient(var(--mt-highlight),var(--mt-accent)) !important;}
+:root[data-maskyma-theme] #rp-profiles-menu .rp-library-card.active {border-color:var(--mt-highlight) !important;box-shadow:0 0 0 1px var(--mt-highlight),0 0 12px var(--mt-glow) !important;}
+
+/* The official gold logo remains unchanged across all themes. */
+/* Compact horizontal branding, like the approved reference windows. */
+:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-brand {display:flex;flex-direction:row;align-items:center;justify-content:center;gap:18px;margin:0;padding:10px 24px;min-height:82px;}
+:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-logo {width:124px;height:84px;object-fit:contain;margin:0;}
+:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-name {color:var(--mt-ink) !important;font-family:Georgia,serif;font-size:40px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;text-shadow:0 1px 2px var(--mt-bg);margin:0;}
+:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-version-text {color:var(--mt-muted) !important;font:18px Arial,sans-serif !important;letter-spacing:.05em;text-shadow:none !important;}
+:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-version-line {display:none;}
+:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-version-row {width:auto;margin:0;gap:0;}
+:root[data-maskyma-theme] #rp-config :is(.rp-config-tabs,.rp-editor-tabs) button.active {background:linear-gradient(180deg,color-mix(in srgb,var(--mt-accent) 70%,var(--mt-highlight)),var(--mt-accent) 35%,color-mix(in srgb,var(--mt-accent) 55%,var(--mt-bg))) !important;box-shadow:inset 0 1px 2px var(--mt-highlight),0 0 8px var(--mt-glow) !important;}
+:root[data-maskyma-theme] #rp-config .rp-config-profile-count {color:var(--mt-muted) !important;}
+@media(max-width:700px){:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-brand{gap:10px;padding:8px;}:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-name{font-size:30px;}:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-logo{width:86px;height:60px;}}
+:root[data-maskyma-theme] #rp-config :is(.rp-background-rank,.rp-background-picker,.rp-background-plane) {border-color:var(--mt-line) !important;color:var(--mt-ink) !important;}
+:root[data-maskyma-theme] .rp-background-preview-dock {background:var(--mt-surface) !important;color:var(--mt-ink) !important;border-color:var(--mt-line) !important;}
+:root[data-maskyma-theme] .rp-background-preview-dock button {background:var(--mt-panel) !important;color:var(--mt-ink) !important;border-color:var(--mt-line) !important;}
+
+/* 1.3.88: centered stacked brand and independently art-directed materials. */
+:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-brand {flex-direction:column;gap:4px;width:100%;box-sizing:border-box;margin:0 auto!important;padding:10px 24px;text-align:center;}
+:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-name {margin:0;text-align:center;}
+:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-version-row {display:flex;justify-content:center;}
+
+:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-name {color:#fff1d2 !important;text-shadow:0 2px 6px #000,0 0 16px #000;}
+:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-version-text {color:#f4dfb9 !important;text-shadow:0 1px 5px #000 !important;}
+/* Color swatches are content, not themed action buttons (Halo and Glow Pulse). */
+:root[data-maskyma-theme] #rp-config button.rp-color-favorite,
+:root[data-maskyma-theme] #rp-config button.rp-color-favorite:hover,
+:root[data-maskyma-theme] #rp-config button.rp-color-favorite.active {background:var(--rp-favorite-color) !important;box-shadow:inset 0 0 0 1px #0003 !important;}
+:root[data-maskyma-theme] #rp-config .rp-halo-settings {color:var(--mt-ink) !important;background:var(--mt-surface) !important;}
+:root[data-maskyma-theme] #rp-config .rp-editor-tab-panel[data-editor-tab-panel="halo"] .rp-profile-animation-section {background:linear-gradient(115deg,var(--mt-panel),var(--mt-surface)) !important;border-color:var(--mt-line) !important;}
+:root[data-maskyma-theme] #rp-config .rp-editor-tab-panel[data-editor-tab-panel="halo"] .rp-profile-animation-section::before {background:none !important;}
+
+/* Compact header: half the previous vertical footprint, without shrinking menu text. */
+:root[data-maskyma-theme] :is(#rp-config .rp-config-header,#rp-profiles-menu .rp-menu-header) {min-height:0;}
+:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-brand {min-height:102.5px;gap:2px;padding:4px 24px;}
+:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-logo {width:64px;height:40px;}
+:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-name {font-size:28px;line-height:1.1;}
+:root[data-maskyma-theme] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-version-text {font:14px/1.1 Arial,sans-serif !important;}
+
+/* Opéra */
+:root[data-maskyma-theme="opera"] {
+  --mt-bg:#070606; --mt-surface:#100e0e; --mt-panel:#171515; --mt-field:#0c0b0b;
+  --mt-ink:#fff1d8; --mt-muted:#dfcfba; --mt-accent:#990d2b; --mt-highlight:#ffce72;
+  --mt-line:#ae7b39; --mt-glow:#a5123028; --mt-accent-ink:#fff5da;
+  --mt-texture:url("../assets/themes/opera-velvet.webp");
+  --opera-grain:radial-gradient(ellipse at 42% 16%,#161314,#100e0e 55%,#090808);
+  --opera-ruby:linear-gradient(180deg,#bd4752 0%,#880e29 15%,#570618 56%,#25050e 100%);
+  --opera-black:linear-gradient(175deg,#191717,#0a0909 68%,#040303);
+}
+:root[data-maskyma-theme="opera"] :is(#rp-config,#rp-profiles-menu) {
+  background:linear-gradient(125deg,#07060688,#34191b22,#07060688),var(--opera-grain),#101010 !important;
+  padding:7px 22px 18px !important; border-radius:4px !important; border:0 !important; overflow:hidden !important;box-shadow:inset 0 0 0 1px #ffe0a0,inset 0 0 0 2px #be8736,0 18px 45px #0007 !important;
+}
+:root[data-maskyma-theme="opera"] :is(#rp-config,#rp-profiles-menu)::after {
+  content:""; position:absolute; inset:-3px; pointer-events:none; z-index:9;
+  border:solid transparent; border-width:64px;
+  border-image:url("../assets/themes/opera-frame.svg") 74 stretch;
+}
+:root[data-maskyma-theme="opera"] :is(#rp-config .rp-config-header,#rp-profiles-menu .rp-menu-header) {
+  background:none !important; border:0 !important; padding:0 !important;
+}
+:root[data-maskyma-theme="opera"] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-brand {
+  background:linear-gradient(#bc904e,#bc904e) bottom/100% 1px no-repeat,
+    var(--mt-texture) center 38%/100% 220% no-repeat,#0c0909;
+  min-height:96px; gap:1px; padding:4px 24px;
+}
+:root[data-maskyma-theme="opera"] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-logo {width:58px;height:42px}
+:root[data-maskyma-theme="opera"] :is(#rp-config,#rp-profiles-menu) .rp-maskyma-name {
+  font: bold 27px/1.1 Georgia,serif;letter-spacing:.115em;color:#ffe4a8 !important;
+}
+:root[data-maskyma-theme="opera"] #rp-config :is(.rp-config-column,.rp-profile-editor,.rp-background-editor,.rp-section,.rp-profile-editor .rp-editor-themed-card,.rp-background-animation-menu) {
+  background:radial-gradient(ellipse at 45% 30%,#342e2e33,#0c0b0b80),var(--opera-grain),#111 !important;
+  box-shadow:inset 0 0 13px #000b,0 2px 6px #0009;
+}
+:root[data-maskyma-theme="opera"] #rp-config .rp-config-tabs {
+  background:none !important;border:none !important;padding:0;gap:9px;
+}
+:root[data-maskyma-theme="opera"] #rp-config :is(.rp-config-tabs,.rp-editor-tabs) button:not(.active),
+:root[data-maskyma-theme="opera"] #rp-config .rp-profile-actions button {
+  background:var(--opera-black) !important;box-shadow:inset 0 1px 3px #ffd28922,0 2px 4px #000 !important;
+}
+:root[data-maskyma-theme="opera"] #rp-config :is(.rp-config-tabs,.rp-editor-tabs) button.active,
+:root[data-maskyma-theme="opera"] #rp-config :is(.rp-profile-actions,.rp-config-actions,.ms-savebar) button[data-action^="save"],
+:root[data-maskyma-theme="opera"] #rp-config button:is(.rp-new-profile-button,[data-ms-action="save"]),
+:root[data-maskyma-theme="opera"] #rp-profiles-menu .rp-library-card.active {
+  background:var(--opera-ruby) !important; border-color:#e6b45e !important;
+  box-shadow:inset 0 0 0 2px #300613,inset 0 0 0 3px #fbb86570,inset 0 3px 6px #ff946d73,0 1px 7px #000 !important;
+}
+:root[data-maskyma-theme="opera"] #rp-config .rp-config-column-profiles .rp-profile-list-scroll button {height:82px;min-height:82px;border-radius:8px}
+:root[data-maskyma-theme="opera"] #rp-config .rp-profile-list-scroll {row-gap:7px;grid-auto-rows:82px}
+:root[data-maskyma-theme="opera"] #rp-config button:not(:disabled):hover {border-color:#ffdb8d !important;filter:brightness(1.16)}
+:root[data-maskyma-theme="opera"] #rp-config .rp-editor-tab-panel[data-editor-tab-panel="animations"] .rp-profile-animation-section {
+  background:transparent !important; border:0; padding:0; margin:0;
+}
+:root[data-maskyma-theme="opera"] #rp-config .rp-background-animation-menu {margin-top:6px}
+#rp-config [data-editor-tab-panel="animations"] {container:motion / inline-size}
+#rp-config .rp-motion-heading {display:flex;align-items:center;gap:14px;margin-bottom:12px}
+#rp-config .rp-motion-heading::after {content:"";flex:1;height:1px;background:var(--mt-line)}
+#rp-config .rp-motion-heading .rp-background-preview-toggle {order:1;margin:0;width:auto}
+#rp-config .rp-motion-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--mt-line);border-radius:8px;overflow:hidden;margin-bottom:16px}
+:root #rp-config .rp-motion-tabs button[data-motion] {
+  margin:0;min-width:0;border:0;border-radius:0;min-height:42px;height:auto;padding:6px;
+  color:var(--mt-ink);background:var(--opera-black)!important;font-size:1em;white-space:normal;
+}
+:root #rp-config .rp-motion-tabs button[data-motion]+button {border-left:1px solid var(--mt-line)}
+:root #rp-config .rp-motion-tabs button[data-motion][aria-pressed="true"] {background:var(--opera-ruby)!important;box-shadow:inset 0 1px 3px #ffcb74}
+#rp-config .rp-motion-tabs button:focus-visible {outline:2px solid var(--mt-highlight);outline-offset:-3px}
+#rp-config .rp-motion-tabs svg {width:1.5em;height:1.5em;fill:none;stroke:var(--mt-highlight);stroke-width:1.8;stroke-linecap:round}
+#rp-config [data-motion-panel][hidden],#rp-config [data-motion-panel] .rp-background-heading,
+#rp-config .rp-background-animation-menu [hidden] {display:none!important}
+#rp-config .rp-animation-controls[data-motion-panel] {
+  --motion-cols:minmax(155px,.82fr) repeat(2,minmax(0,1fr)) 36px;
+  display:block;border:1px solid var(--mt-line);border-radius:8px;overflow:hidden;
+}
+#rp-config .rp-motion-columns,
+#rp-config .rp-editor-tab-panel[data-editor-tab-panel="animations"] [data-motion-panel] .rp-animation-control {
+  display:grid;grid-template-columns:var(--motion-cols);gap:16px;align-items:center;
+  padding:8px 14px;margin:0;border:0;border-radius:0;border-bottom:1px solid #d5ab6240;
+  background:transparent!important;box-shadow:none;
+}
+#rp-config .rp-motion-columns {background:linear-gradient(110deg,#45131c99,#221719)!important;font-weight:bold;padding-block:12px}
+#rp-config .rp-animation-controls .rp-animation-dual-settings {display:contents}
+#rp-config .rp-animation-controls .rp-animation-dual-settings label {grid-template-columns:minmax(0,1fr) 4em;min-width:0;font-size:inherit}
+#rp-config .rp-animation-controls .rp-animation-intensity span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#rp-config .rp-animation-controls .rp-animation-intensity-value {color:var(--mt-ink);font-size:.92em}
+#rp-config .rp-animation-controls .rp-animation-control:has(input[type="checkbox"]:not(:checked)) :is(label,output) {opacity:.62}
+#rp-config .rp-animation-controls .rp-preview-animation-button {grid-column:4;grid-row:1;min-height:32px;padding:0}
+#rp-config .rp-animation-controls .rp-transition-description {grid-column:2/4}
+#rp-config .rp-animation-controls .rp-glow-pulse-color-settings {margin:0;border:0;border-radius:0;box-shadow:none;background:var(--mt-surface)}
+#rp-config .rp-glow-pulse-color-settings .rp-color-row input[type="text"] {max-width:120px}
+@container motion (max-width:42em) {
+  #rp-config .rp-motion-columns,#rp-config .rp-motion-tabs svg {display:none}
+  #rp-config .rp-animation-controls[data-motion-panel] {--motion-cols:minmax(0,1fr) 36px}
+  #rp-config .rp-animation-controls .rp-animation-dual-settings {display:grid;grid-column:1/-1;grid-row:2}
+  #rp-config .rp-animation-controls .rp-animation-dual-settings label {grid-template-columns:5em minmax(0,1fr) 4em}
+  #rp-config .rp-animation-controls .rp-animation-intensity span {position:static;clip-path:none;width:auto;height:auto}
+  #rp-config .rp-animation-controls .rp-preview-animation-button {grid-column:2}
+  #rp-config .rp-transition-description {display:none}
+  #rp-config .rp-motion-heading {flex-wrap:wrap}
+}
+
+:root[data-maskyma-theme="opera"] #rp-config .rp-profile-list-scroll button[data-edit-id][aria-current="true"] {
+  border-color:#ffe49d!important; box-shadow:0 0 0 2px #ffd070,0 0 12px 2px #ffae38bb!important;
+  z-index:1;outline:1px solid #fff3bb;outline-offset:-2px;
+}
+#rp-config .rp-profile-list-scroll {padding:8px}
+#rp-config .rp-motion-heading .rp-background-preview-toggle::before {
+  content:"";display:inline-block;width:1.4em;height:1em;vertical-align:middle;margin-right:.45em;
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 16' fill='none' stroke='%23eec577' stroke-width='1.7'%3E%3Cpath d='M1 8Q12 -6 23 8Q12 22 1 8Z'/%3E%3Ccircle cx='12' cy='8' r='3.7'/%3E%3C/svg%3E");
+}
+:root[data-maskyma-theme] #rp-config .rp-motion-tabs button[data-motion] {display:flex;align-items:center;justify-content:center;gap:.45em;width:100%;font-size:1.12em;min-height:3em}
+:root[data-maskyma-theme] #rp-config .rp-motion-tabs button[data-motion][aria-pressed="true"] {background:linear-gradient(#571324,#240709)!important}
+#rp-config .rp-animation-controls .rp-animation-control:has(input[type=checkbox]:not(:checked)) {filter:grayscale(.85)}
+#rp-config .rp-animation-controls .rp-animation-control label.rp-animation-intensity {border-left:1px solid #be904644;padding-left:12px}
+#rp-config .rp-animation-controls .rp-animation-intensity input[type=range] {appearance:none;height:6px;border-radius:6px;accent-color:#f6cb80}
+#rp-config .rp-animation-controls .rp-animation-intensity input[type=range]::-webkit-slider-runnable-track {
+  height:6px;border-radius:6px;background:linear-gradient(to right,#f9d285 var(--fill,0%),#473b2f var(--fill,0%));
+}
+#rp-config .rp-animation-controls .rp-animation-intensity input[type=range]::-webkit-slider-thumb {
+  appearance:none;width:16px;height:16px;margin-top:-5px;border-radius:50%;background:linear-gradient(#ffe49f,#c68e45);box-shadow:0 1px 3px black;
+}
+@container profile-fields (min-width:52.01em) {
+  #rp-config .rp-profile-media {grid-template-rows:repeat(6,auto);row-gap:6px}
+  #rp-config .rp-profile-media > .rp-editor-themed-card {
+    display:grid;grid-row:1/7;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);align-items:center;
+  }
+  #rp-config .rp-profile-media .rp-editor-images > label {display:contents}
+  #rp-config .rp-profile-media :is(.rp-category-picker,.rp-category-create,.rp-image-url-row,.rp-selected-categories) {margin:0}
+  #rp-config .rp-profile-media .rp-category-picker {grid-row:3}
+  #rp-config .rp-profile-media .rp-selected-categories {grid-row:4}
+  #rp-config .rp-profile-media .rp-category-create {grid-row:5}
+  #rp-config .rp-profile-media .rp-category-manager-wrap {grid-row:6}
+}
+#rp-config .rp-animation-controls .rp-checkbox input[type=checkbox] {accent-color:#e7b861}
+#rp-config .rp-animation-controls .rp-preview-animation-button {display:grid;place-items:center}
+#rp-config .rp-animation-controls .rp-preview-animation-button i:empty::before {
+  content:"";display:block;width:1.35em;height:1em;
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 16' fill='none' stroke='%23eec577' stroke-width='1.7'%3E%3Cpath d='M1 8Q12 -6 23 8Q12 22 1 8Z'/%3E%3Ccircle cx='12' cy='8' r='3.7'/%3E%3C/svg%3E");
+}
+#rp-config .rp-profile-media .rp-category-create input {margin-block:0}
+/* Keep the library frame stationary when the portrait list overflows. */
+#rp-profiles-menu.rp-library {display:flex;flex-direction:column}
+#rp-profiles-menu.rp-library > :is(.rp-maskyma-brand,.rp-menu-header,.rp-library-footer) {flex:none}
+#rp-profiles-menu.rp-library > .rp-menu-header {margin:18px 0 10px;line-height:1.3}
+#rp-profiles-menu.rp-library .rp-library-scroll {
+  flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;
+}
+#rp-profiles-menu.rp-library .rp-library-toolbar {flex:none;grid-template-columns:repeat(2,minmax(0,1fr))}
+#rp-profiles-menu.rp-library .rp-library-toolbar :is(input,select) {min-width:0;box-sizing:border-box}
+#rp-profiles-menu.rp-library > .rp-library-footer {
+  justify-content:flex-end;align-items:center;gap:8px;margin:10px 0 0;padding:10px 42px 2px;
+}
+#rp-profiles-menu.rp-library .rp-library-footer button {width:auto;min-width:0;margin:0}
+#rp-profiles-menu.rp-library .rp-library-footer [data-action="save-temp"] {order:-1;margin-right:auto}
+
+:root[data-maskyma-theme] :is(#rp-config .rp-branded-header,#rp-profiles-menu) > button[data-action="close"] {
+  position:absolute;z-index:10;display:grid;place-items:center;
+  width:36px;height:34px;min-width:36px;min-height:34px;margin:0;padding:0;box-sizing:border-box;
+}
+:root[data-maskyma-theme="opera"] #rp-profiles-menu.rp-library > .rp-menu-header {box-shadow:none}
+#rp-profiles-menu.rp-library > .rp-window-close {right:25px;top:10px}

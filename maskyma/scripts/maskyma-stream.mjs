@@ -1,10 +1,11 @@
+import { isMaskymaFrench } from "./maskyma-language.mjs";
 const MODULE_ID = "reactive-portraits";
 const LEGACY_STREAM_ID = "maskyma-stream";
 const CORE_ID = "reactive-portraits";
 const OBS_DEFAULT_PORT = 17891;
 const STREAMDECK_DEFAULT_PORT = 17890;
 
-function isFrench() { return String(game?.i18n?.lang || "en").toLowerCase().startsWith("fr"); }
+function isFrench() { return isMaskymaFrench(); }
 function tr(fr, en) { return isFrench() ? fr : en; }
 
 const state = {
@@ -41,7 +42,7 @@ Hooks.once("init", () => {
   registerSetting("obsSpeakerPortraitSize", tr("OBS intervenant : taille portrait", "OBS speaker: portrait size"), Number, 360, true, { range: { min: 80, max: 800, step: 10 } });
 
   registerSetting("streamDeckEnabled", tr("Maskyma Stream : Stream Deck activé", "Maskyma Stream: Stream Deck enabled"), Boolean, true);
-  registerSetting("streamDeckPort", "Port Stream Deck", Number, STREAMDECK_DEFAULT_PORT, true, { range: { min: 1024, max: 65535, step: 1 } });
+  registerSetting("streamDeckPort", tr("Port Stream Deck", "Stream Deck port"), Number, STREAMDECK_DEFAULT_PORT, true, { range: { min: 1024, max: 65535, step: 1 } });
   registerSetting("streamDeckToken", tr("Clé de sécurité Stream Deck", "Stream Deck security key"), String, "", true);
   registerSetting("streamDeckPolling", tr("Fréquence Stream Deck (ms)", "Stream Deck polling rate (ms)"), Number, 250, true, { range: { min: 100, max: 2000, step: 50 } });
 });
@@ -115,7 +116,7 @@ function registerCoreHooks() {
   // keys for every voice activity transition.
   add("maskyma.speakingChanged", onSpeakingChangedForObs);
   for (const hook of [
-    "maskyma.profileChanged", "maskyma.profilesChanged", "maskyma.temporaryAvatarChanged",
+    "maskyma.expressionContextChanged", "maskyma.profileChanged", "maskyma.profilesChanged", "maskyma.temporaryAvatarChanged",
     "maskyma.shortcutPageChanged", "maskyma.shortcutsChanged", "maskyma.microphoneChanged"
   ]) add(hook, schedulePush);
 }
@@ -209,6 +210,7 @@ function profileSummary(profile) {
     displayName: profile.displayName || profile.profileName || "",
     imageUrl: absoluteAssetUrl(profile.idleImage || profile.speakingImage || ""),
     favoriteSlot: Number(profile.favoriteSlot || 0),
+    isNarrator: Boolean(profile.isNarrator),
     temporary: Boolean(profile.temporary)
   };
 }
@@ -226,6 +228,7 @@ function buildStreamDeckSnapshot() {
     userId: game.user.id,
     userName: game.user.name,
     isGM: Boolean(game.user.isGM),
+    expressionContext: (() => { const c = api?.getExpressionContext?.(); return c ? {characterId:c.characterId,revision:c.revision,expressions:c.expressions.map(profileSummary)} : null; })(),
     activeProfile: profileSummary(active),
     shortcutPage: Number(api?.getCurrentShortcutPage?.() || 1),
     shortcuts: shortcuts.map((p, i) => ({ slot: i + 1, profile: profileSummary(p) })),
@@ -249,7 +252,8 @@ async function streamDeckFetch(path, options = {}) {
 }
 
 async function pushStreamDeckState() {
-  if (!game.ready || !game.settings.get(MODULE_ID, "streamDeckEnabled") || state.pushing) return false;
+  if (!game.ready || !game.settings.get(MODULE_ID, "streamDeckEnabled")) return false;
+  if (state.pushing) { state.pushPending = true; return false; }
   state.pushing = true;
   try {
     const response = await streamDeckFetch("/foundry/state", { method: "POST", body: JSON.stringify(buildStreamDeckSnapshot()) });
@@ -262,18 +266,16 @@ async function pushStreamDeckState() {
     state.streamDeckConnected = false;
     state.lastError = err?.message || String(err);
     return false;
-  } finally { state.pushing = false; }
+  } finally { state.pushing = false; if (state.pushPending) { state.pushPending=false; queueMicrotask(() => void pushStreamDeckState()); } }
 }
 
 async function executeCommand(command = {}) {
   const api = core();
   switch (command.type) {
+    case "activateExpression": return api.activateExpression(String(command.profileId || ""), String(command.characterId || ""), Number(command.revision));
     case "activateNarrator": return api.activateNarrator();
     case "nextShortcutPage": return api.nextShortcutPage();
     case "previousShortcutPage": return api.previousShortcutPage();
-    case "toggleTemporaryAvatar": return api.toggleTemporaryAvatar();
-    case "useSelectedToken": return api.useSelectedToken();
-    case "releaseTemporaryAvatar": return api.releaseTemporaryAvatar();
     case "toggleMicrophone": return api.toggleMicrophone();
     case "enableMicrophone": return api.enableMicrophone();
     case "disableMicrophone": return api.disableMicrophone();
@@ -387,25 +389,27 @@ function streamStatusLabel(connected, enabled) {
     : `<span class="ms-status warn"><i class="fas fa-circle"></i> ${tr("En attente", "Waiting")}</span>`;
 }
 
+// Integration keys are not website credentials. Mask text visually without password
+// fields that make Chromium classify the entire settings panel as a login form.
 function streamPanelHtml() {
   const obsEnabled = Boolean(game.settings.get(MODULE_ID, "obsEnabled"));
   const sdEnabled = Boolean(game.settings.get(MODULE_ID, "streamDeckEnabled"));
   const orientation = game.settings.get(MODULE_ID, "obsPlayersOrientation") || "horizontal";
-  return `<div class="rp-tab-scroll ms-stream-grid">
+  return `<div class="ms-stream-grid">
     <section class="rp-section rp-compact-card ms-card">
-      <div class="ms-card-head"><div><h3><i class="fas fa-video"></i> OBS Studio</h3><small>Overlay des portraits Maskyma dans OBS.</small></div><div data-ms-status="obs">${streamStatusLabel(state.obsConnected, obsEnabled)}</div></div>
+      <div class="ms-card-head"><div><h3><i class="fas fa-video"></i> OBS Studio</h3><small>${tr("Superposition des portraits Maskyma dans OBS.", "Maskyma portrait overlay in OBS.")}</small></div><div data-ms-status="obs">${streamStatusLabel(state.obsConnected, obsEnabled)}</div></div>
       <label class="rp-checkbox"><input data-ms="obsEnabled" type="checkbox" ${obsEnabled ? "checked" : ""}> ${tr("Activer l’intégration OBS","Enable OBS integration")}</label>
       <div class="ms-form-grid">
         <label>Port<input data-ms="obsPort" type="number" min="1024" max="65535" value="${getObsPort()}"></label>
-        <label>${tr("Clé de sécurité","Security key")}<div class="ms-token-row"><input data-ms="obsToken" type="password" value="${escHtml(getObsToken())}" placeholder="64 caractères hexadécimaux"><button type="button" data-ms-action="copy-obs" title="Copier"><i class="fas fa-copy"></i></button></div></label>
+        <label>${tr("Clé de sécurité","Security key")}<div class="ms-token-row"><input data-ms="obsToken" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="-webkit-text-security:disc" value="${escHtml(getObsToken())}" placeholder="${tr("64 caractères hexadécimaux", "64 hexadecimal characters")}"><button type="button" data-ms-action="copy-obs" title="${tr("Copier", "Copy")}"><i class="fas fa-copy"></i></button></div></label>
       </div>
       <div class="ms-inline-actions"><button type="button" data-ms-action="test-obs"><i class="fas fa-plug"></i> ${tr("Tester OBS","Test OBS")}</button></div>
-      <details class="ms-details"><summary>Options d’overlay</summary>
+      <details class="ms-details"><summary>${tr("Options de superposition", "Overlay options")}</summary>
         <div class="ms-form-grid ms-options">
           <label class="rp-checkbox"><input data-ms="obsShowNames" type="checkbox" ${game.settings.get(MODULE_ID,"obsShowNames") ? "checked" : ""}> ${tr("Afficher les noms","Show names")}</label>
           <label class="rp-checkbox"><input data-ms="obsHighlightSpeaker" type="checkbox" ${game.settings.get(MODULE_ID,"obsHighlightSpeaker") ? "checked" : ""}> ${tr("Mettre en avant l’intervenant","Highlight speaker")}</label>
           <label>${tr("Taille portraits","Portrait size")}<input data-ms="obsPortraitSize" type="number" min="80" max="600" step="10" value="${game.settings.get(MODULE_ID,"obsPortraitSize")}"></label>
-          <label>Espacement<input data-ms="obsPortraitGap" type="number" min="0" max="100" value="${game.settings.get(MODULE_ID,"obsPortraitGap")}"></label>
+          <label>${tr("Espacement", "Spacing")}<input data-ms="obsPortraitGap" type="number" min="0" max="100" value="${game.settings.get(MODULE_ID,"obsPortraitGap")}"></label>
           <label>${tr("Taille joueurs","Player size")}<input data-ms="obsPlayersPortraitSize" type="number" min="80" max="600" step="10" value="${game.settings.get(MODULE_ID,"obsPlayersPortraitSize")}"></label>
           <label>${tr("Espacement joueurs","Player spacing")}<input data-ms="obsPlayersPortraitGap" type="number" min="0" max="100" value="${game.settings.get(MODULE_ID,"obsPlayersPortraitGap")}"></label>
           <label>${tr("Orientation joueurs","Player orientation")}<select data-ms="obsPlayersOrientation"><option value="horizontal" ${orientation==="horizontal"?"selected":""}>${tr("Horizontale","Horizontal")}</option><option value="vertical" ${orientation==="vertical"?"selected":""}>${tr("Verticale","Vertical")}</option></select></label>
@@ -419,12 +423,12 @@ function streamPanelHtml() {
       <label class="rp-checkbox"><input data-ms="streamDeckEnabled" type="checkbox" ${sdEnabled ? "checked" : ""}> ${tr("Activer l’intégration Stream Deck","Enable Stream Deck integration")}</label>
       <div class="ms-form-grid">
         <label>Port<input data-ms="streamDeckPort" type="number" min="1024" max="65535" value="${getStreamDeckPort()}"></label>
-        <label>${tr("Clé de sécurité","Security key")}<div class="ms-token-row"><input data-ms="streamDeckToken" type="password" value="${escHtml(getStreamDeckToken())}" placeholder="64 caractères hexadécimaux"><button type="button" data-ms-action="copy-streamdeck" title="Copier"><i class="fas fa-copy"></i></button></div></label>
-        <label>Fréquence de synchronisation (ms)<input data-ms="streamDeckPolling" type="number" min="100" max="2000" step="50" value="${game.settings.get(MODULE_ID,"streamDeckPolling")}"></label>
+        <label>${tr("Clé de sécurité","Security key")}<div class="ms-token-row"><input data-ms="streamDeckToken" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="-webkit-text-security:disc" value="${escHtml(getStreamDeckToken())}" placeholder="${tr("64 caractères hexadécimaux", "64 hexadecimal characters")}"><button type="button" data-ms-action="copy-streamdeck" title="${tr("Copier", "Copy")}"><i class="fas fa-copy"></i></button></div></label>
+        <label>${tr("Fréquence de synchronisation (ms)", "Synchronization interval (ms)")}<input data-ms="streamDeckPolling" type="number" min="100" max="2000" step="50" value="${game.settings.get(MODULE_ID,"streamDeckPolling")}"></label>
         <div class="ms-inline-actions ms-grid-actions"><button type="button" data-ms-action="test-streamdeck"><i class="fas fa-plug"></i> ${tr("Tester Stream Deck","Test Stream Deck")}</button></div>
       </div>
     </section>
-    <div class="ms-savebar"><span data-ms-message></span><button type="button" data-ms-action="save"><i class="fas fa-floppy-disk"></i> Enregistrer Stream</button></div>
+    <div class="ms-savebar"><span data-ms-message></span><button type="button" data-ms-action="save"><i class="fas fa-floppy-disk"></i> ${tr("Enregistrer les intégrations", "Save integrations")}</button></div>
   </div>`;
 }
 
@@ -442,6 +446,7 @@ function updateIntegratedStatuses(panel) {
 }
 
 async function saveIntegratedSettings(panel) {
+  const revision = panel.maskymaBeginSave?.("integrations");
   const keys = ["obsEnabled","obsPort","obsToken","obsShowNames","obsPortraitSize","obsPortraitGap","obsHighlightSpeaker","obsPlayersPortraitSize","obsPlayersPortraitGap","obsPlayersOrientation","obsGmPortraitSize","obsSpeakerPortraitSize","streamDeckEnabled","streamDeckPort","streamDeckToken","streamDeckPolling"];
   for (const key of keys) {
     const input = panel.querySelector(`[data-ms="${key}"]`); if (!input) continue;
@@ -452,46 +457,23 @@ async function saveIntegratedSettings(panel) {
     await game.settings.set(MODULE_ID, key, value);
   }
   restart();
-  const msg = panel.querySelector("[data-ms-message]"); if (msg) msg.textContent = "Réglages enregistrés.";
-  ui.notifications?.info("Réglages Maskyma Stream enregistrés.");
+  panel.dispatchEvent(new CustomEvent("maskyma:settings-saved", {detail:{scope:"integrations",revision}}));
+  const msg = panel.querySelector("[data-ms-message]"); if (msg) msg.textContent = tr("Réglages enregistrés.", "Settings saved.");
+  ui.notifications?.info(tr("Réglages Maskyma Stream enregistrés.", "Maskyma integration settings saved."));
 }
 
-function injectStreamTab(panel) {
+function injectSystemIntegrations(panel) {
   if (!panel || panel.dataset.maskymaStreamIntegrated === "1") return;
-  const nav = panel.querySelector(".rp-config-tabs");
-  const panels = panel.querySelector(".rp-config-tab-panels");
-  const systemButton = nav?.querySelector('[data-config-tab="system"]');
-  if (!nav || !panels || !systemButton) return;
+  const systemGrid = panel.querySelector('[data-config-tab-panel="system"] .rp-tab-scroll');
+  if (!systemGrid) return;
   panel.dataset.maskymaStreamIntegrated = "1";
-  const button = document.createElement("button");
-  button.type = "button"; button.dataset.msStreamTab = "1"; button.setAttribute("role","tab");
-  button.innerHTML = '<i class="fas fa-tower-broadcast"></i><span>Stream</span>';
-  nav.insertBefore(button, systemButton);
-  const section = document.createElement("section");
-  section.className = "rp-config-tab-panel ms-stream-panel"; section.dataset.msStreamPanel = "1"; section.hidden = true;
+  const section = document.createElement("div");
+  section.className = "ms-system-integrations";
   section.innerHTML = streamPanelHtml();
-  panels.insertBefore(section, panels.querySelector('[data-config-tab-panel="system"]'));
-
-  button.addEventListener("click", event => {
-    event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation();
-    for (const b of nav.querySelectorAll("button")) { b.classList.remove("active"); b.setAttribute("aria-selected","false"); }
-    for (const p of panels.children) { p.classList.remove("active"); p.hidden = true; }
-    button.classList.add("active"); button.setAttribute("aria-selected","true"); section.classList.add("active"); section.hidden = false;
-    updateIntegratedStatuses(panel);
-  }, true);
-
-  // Core owns its four tabs. When one of them is selected, explicitly release the
-  // injected Stream tab after Core has switched panels so only one tab stays active.
-  nav.addEventListener("click", event => {
-    const target = event.target.closest("button");
-    if (!target || target === button) return;
-    queueMicrotask(() => {
-      button.classList.remove("active");
-      button.setAttribute("aria-selected", "false");
-      section.classList.remove("active");
-      section.hidden = true;
-    });
-  }, true);
+  section.querySelector(".ms-savebar").before(communityLinks());
+  systemGrid.append(section);
+  panel.maskymaRefreshIntegrations?.();
+  updateIntegratedStatuses(panel);
 
   section.addEventListener("click", async event => {
     const action = event.target.closest("[data-ms-action]")?.dataset.msAction; if (!action) return;
@@ -504,11 +486,11 @@ function injectStreamTab(panel) {
     }
     if (action === "test-obs") {
       await saveIntegratedSettings(panel); const ok = await pushObsState(); updateIntegratedStatuses(panel);
-      return ui.notifications?.[ok ? "info" : "warn"](ok ? "OBS connecté." : "OBS non détecté. Vérifie le plugin, le port et la clé.");
+      return ui.notifications?.[ok ? "info" : "warn"](ok ? tr("OBS connecté.", "OBS connected.") : tr("OBS non détecté. Vérifie le plugin, le port et la clé.", "OBS not detected. Check the plugin, port and key."));
     }
     if (action === "test-streamdeck") {
       await saveIntegratedSettings(panel); const ok = await pushStreamDeckState(); updateIntegratedStatuses(panel);
-      return ui.notifications?.[ok ? "info" : "warn"](ok ? tr("Bridge Stream Deck connecté.", "Stream Deck bridge connected.") : tr("Bridge Stream Deck non détecté. Vérifie le bridge, le port et la clé.", "Stream Deck bridge not detected. Check the bridge, port and key."));
+      return ui.notifications?.[ok ? "info" : "warn"](ok ? tr("Passerelle Stream Deck connectée.", "Stream Deck bridge connected.") : tr("Passerelle Stream Deck non détectée. Vérifie la passerelle, le port et la clé.", "Stream Deck bridge not detected. Check the bridge, port and key."));
     }
   });
 
@@ -516,8 +498,26 @@ function injectStreamTab(panel) {
 }
 
 function installCoreConfigIntegration() {
-  const scan = () => injectStreamTab(document.getElementById("rp-config"));
+  const scan = () => injectSystemIntegrations(document.getElementById("rp-config"));
   scan();
   const observer = new MutationObserver(scan);
   observer.observe(document.body, { childList: true, subtree: true });
+}
+
+function communityLinks() {
+  const links = document.createElement('div');
+  links.className = 'ms-community';
+  for (const [id, name, subtitle, url] of [
+    ['discord','Discord',tr('Rejoindre la communauté','Join the community'),'https://discord.gg/CHzReCJQy'],
+    ['tipeee','Tipeee',tr('Soutenir Maskyma','Support Maskyma'),'https://fr.tipeee.com/maskyma']
+  ]) {
+    const link = document.createElement('a');
+    link.className = 'ms-' + id;
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.innerHTML = `<i aria-hidden="true"></i><span><strong>${name}</strong>${subtitle}</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 20 20 4M5 4h15v15"/></svg>`;
+    links.append(link);
+  }
+  return links;
 }

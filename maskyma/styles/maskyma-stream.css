@@ -1,5 +1,5 @@
 /* Maskyma Stream 0.2.3 — integrated Core configuration */
-#rp-config .ms-stream-grid{padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start;overflow:auto;height:100%;box-sizing:border-box}
+#rp-config .ms-stream-grid{padding:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start;overflow:auto;height:100%;box-sizing:border-box}
 #rp-config .ms-card{min-width:0;display:flex;flex-direction:column;gap:12px}
 #rp-config .ms-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(255,255,255,.08);padding-bottom:10px}
 #rp-config .ms-card-head h3{margin:0 0 3px;display:flex;align-items:center;gap:7px}
@@ -11,12 +11,45 @@
 #rp-config .ms-token-row{display:grid;grid-template-columns:1fr auto;gap:5px;align-items:end}#rp-config .ms-token-row button{height:32px;margin-top:4px}
 #rp-config .ms-inline-actions,#rp-config .ms-savebar{display:flex;gap:8px;justify-content:flex-end;align-items:center}
 #rp-config .ms-details{border-top:1px solid rgba(255,255,255,.08);padding-top:8px}#rp-config .ms-details summary{cursor:pointer;font-weight:600}
-#rp-config .ms-options{margin-top:10px}.ms-savebar{grid-column:1/-1;padding:4px 0}.ms-savebar span{margin-right:auto;opacity:.75}
-@media(max-width:900px){#rp-config .ms-stream-grid{grid-template-columns:1fr}#rp-config .ms-savebar{grid-column:1}.ms-form-grid{grid-template-columns:1fr!important}}
+#rp-config .ms-options{margin-top:10px}.ms-savebar{grid-column:1/-1;padding:0}.ms-savebar span{margin-right:auto;opacity:.75}
+@media(max-width:980px){#rp-config .ms-stream-grid{grid-template-columns:1fr}#rp-config .ms-savebar{grid-column:1}.ms-form-grid{grid-template-columns:1fr!important}}
 
 #rp-config .ms-grid-actions{align-self:end;justify-content:flex-end;min-height:32px}
 #rp-config .ms-grid-actions button{white-space:nowrap}
 
-/* Stream adds a fifth Core tab: share the whole navigation width evenly. */
-#rp-config[data-maskyma-stream-integrated="1"] .rp-config-tabs{display:flex;width:100%}
-#rp-config[data-maskyma-stream-integrated="1"] .rp-config-tabs>button{flex:1 1 0;min-width:0}
+/* OBS and Stream Deck share the System tab's scrolling container. */
+#rp-config .ms-system-integrations { grid-column: 1 / -1; min-width: 0; }
+#rp-config .ms-system-integrations .ms-stream-grid { height: auto; overflow: visible; padding: 0; }
+
+#rp-config .ms-community {
+  grid-column:1/-1; display:grid; grid-template-columns:inherit;
+  gap:12px; padding:0; container-type:inline-size;
+}
+#rp-config .ms-community a {
+  display:flex;align-items:center;gap:4%;padding:0 4%;position:relative;isolation:isolate;
+  aspect-ratio:3.72;min-height:96px;overflow:hidden;border:1px solid #d59d4e;border-radius:10px;
+  background:#080605;color:#fff0d6;text-decoration:none;text-shadow:0 2px 4px #000;
+  font-size:clamp(13px,1.42cqw,26px);transition:box-shadow .3s;
+}
+#rp-config .ms-community a::before {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:var(--ms-emblem),linear-gradient(90deg,#090606cc,#090606ab 41%,transparent 73%,#0004),url(../assets/community/univers.webp) center top/100% 202% no-repeat;
+}
+/* Keep the original art and align the two small overlays to its normalized coordinates. */
+#rp-config .ms-community .ms-discord::before {
+  --ms-emblem:url(../assets/community/rideau.png) 94.94% 19.55%/3.75% 33.5% no-repeat;
+}
+#rp-config .ms-community .ms-tipeee::before {
+  --ms-emblem:url(../assets/community/bourse.png) 70.4483% 53.4128%/8.138% 24.6582% no-repeat;
+  background-position:70.4483% 53.4128%,center,bottom center;
+}
+#rp-config .ms-community a::after {
+  content:"";position:absolute;inset:-4px auto auto -4px;width:78px;height:78px;background:url(../assets/themes/opera-frame.svg) left top/150px 150px no-repeat;
+}
+#rp-config .ms-community a:is(:hover,:focus-visible) {box-shadow:0 0 12px #f7bd5577;border-color:#ffe39a}
+#rp-config .ms-community i {width:15%;height:50%;background:currentColor;mask:center/contain no-repeat url(../assets/community/discord.svg)}
+#rp-config .ms-community .ms-tipeee i {mask:none;background:url(../assets/community/tipeee.svg) center/contain no-repeat}
+#rp-config .ms-community span {border-left:1px solid #c0904a;padding-left:4%;line-height:1.35}
+#rp-config .ms-community strong {display:block;font:bold 1.9em Georgia,serif;margin-bottom:.15em}
+#rp-config .ms-community svg {margin-left:auto;width:1.5em;height:1.5em;color:#ffe4a0}
+#rp-config .ms-stream-grid > .ms-card {margin:0}

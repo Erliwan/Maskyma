@@ -1,0 +1,20 @@
+
+/* Melodie Vagabonde — sandbox in the portrait animation editor */
+.rp-melody-demo{margin:12px 0;padding:12px;border:1px solid var(--rp-border,#77586c);border-radius:10px}
+.rp-melody-stage{position:relative;height:190px;overflow:hidden;isolation:isolate;border-radius:10px;background:radial-gradient(ellipse at 50% 75%,#253452,#0c101b 75%);margin:10px 0}
+.rp-melody-particles{position:absolute;inset:0;pointer-events:none;z-index:1}
+.rp-melody-avatar{position:absolute;z-index:2;left:50%;bottom:18px;transform:translateX(-50%);display:grid;place-items:center;width:100px;height:100px;border-radius:50%;background:linear-gradient(145deg,#38415a,#161a2a);border:2px solid #af8c60;font-size:46px;color:#ead7b1;box-shadow:0 5px 20px #0009}
+.rp-melody-note{position:absolute;bottom:0;left:var(--mx);font-size:clamp(18px,3vw,29px);color:var(--mc);text-shadow:0 0 7px currentColor;will-change:transform,opacity}
+
+@keyframes rp-melody-fly{0%{transform:translate(0,20px) rotate(0deg) scale(.7);opacity:0}12%{opacity:1}75%{opacity:.9}100%{transform:translate(var(--md),-210px) rotate(var(--mr)) scale(1.15);opacity:0}}
+@keyframes rp-melody-ploc{0%{transform:translate(0,20px) scale(.7);opacity:0}12%{opacity:1}82%{transform:translate(calc(var(--md)*.8),-155px) rotate(var(--mr)) scale(1);opacity:1}88%{transform:translate(var(--md),-165px) scale(1.5);opacity:1;text-shadow:0 0 12px currentColor,12px -8px 2px currentColor,-10px 7px 2px currentColor}100%{transform:translate(var(--md),-170px) scale(0);opacity:0}}
+.rp-melody-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.rp-melody-options label{display:flex;flex-direction:column;gap:4px}
+.rp-melody-test{margin:10px 0 4px;touch-action:none}
+.rp-melody-test.active{filter:brightness(1.35)}
+@media(prefers-reduced-motion:reduce){.rp-melody-note{animation-duration:0.15s!important}}
+
+.rp-melody-palette{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:7px 13px;padding:8px;border:1px solid rgba(170,150,180,.3);border-radius:7px}
+.rp-melody-palette[hidden]{display:none!important}
+.rp-melody-palette legend{padding:0 5px}
+.rp-melody-palette label{display:inline-flex;flex-direction:row;align-items:center;gap:5px}
