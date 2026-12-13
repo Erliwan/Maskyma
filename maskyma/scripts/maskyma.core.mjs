@@ -139,6 +139,7 @@ Hooks.once("init", () => {
   registerSetting("controlsGap", L("Control button spacing", "Espacement des boutons de commande"), Number, 4, false, { onChange: rebuildUI });
   registerSetting("shortcutPage", L("Active shortcut bar page", "Page active de la barre de raccourcis"), Number, 1, false, { onChange: renderShortcutBar });
   // Maskyma v1.0.0 — tailles de fenêtres et ordre local des portraits.
+  registerSetting("configWindowCoords", L("Configuration window position", "Position de la fenêtre de configuration"), String, "", false);
   registerSetting("configWindowSize", L("Configuration window size", "Taille de la fenêtre de configuration"), String, "", false);
   registerSetting("configActiveTab", L("Last Maskyma control panel tab", "Dernier onglet du panneau Maskyma"), String, "profiles", false);
   registerSetting("profilesWindowSize", L("Profile library window size", "Taille de la bibliothèque de profils"), String, "", false);
@@ -340,7 +341,7 @@ function keybinding(name, callback, gmOnly = false) {
 
 
 function getModuleVersion() {
-  return installedVersion || String(game.modules?.get?.(MODULE_ID)?.version || "1.3.3");
+  return installedVersion || String(game.modules?.get?.(MODULE_ID)?.version || "1.3.4");
 }
 async function refreshInstalledVersion() {
   try {
@@ -2309,6 +2310,9 @@ function makeResizableWindow(element, handle, settingKey, { minWidth = 360, minH
     element.classList.remove("rp-resizing");
     handle.releasePointerCapture?.(event.pointerId);
     const rect = element.getBoundingClientRect();
+    if (element.id === "rp-config") {
+      await game.settings.set(MODULE_ID, "configWindowCoords", JSON.stringify({left:Math.round(rect.left), top:Math.round(rect.top)}));
+    }
     await game.settings.set(MODULE_ID, settingKey, JSON.stringify({ width: Math.round(rect.width), height: Math.round(rect.height) }));
   };
   handle.addEventListener("pointerdown", onPointerDown);
@@ -2325,11 +2329,22 @@ function makeResizableWindow(element, handle, settingKey, { minWidth = 360, minH
   state.dragCleanup.push(cleanup);
 }
 
-function makeDraggable(element, handle, settingKey, tracked = true) {
+function bindConfigWindow(panel) {
+  const size = { minWidth: 760, minHeight: 560 };
+  applySavedWindowSize(panel, "configWindowSize", size);
+  makeResizableWindow(panel, panel.querySelector(".rp-resize-handle"), "configWindowSize", size);
+  const coords = readCoords("configWindowCoords");
+  if (coords) fitConfigWindow(panel, coords);
+  // Only the frame and banner initiate a move. Keep all controls interactive.
+  makeDraggable(panel, panel, "configWindowCoords", false, target =>
+    target === panel || (target.closest(".rp-config-header") && !target.closest("button,a,input")));
+}
+
+function makeDraggable(element, handle, settingKey, tracked = true, canStart = null) {
   if (!element || !handle) return;
   let drag = null;
   const onPointerDown = event => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || (canStart && !canStart(event.target))) return;
     event.preventDefault();
     const rect = element.getBoundingClientRect();
     drag = { dx: event.clientX - rect.left, dy: event.clientY - rect.top };
@@ -2345,7 +2360,7 @@ function makeDraggable(element, handle, settingKey, tracked = true) {
     const left = dragAxis(event.clientX, drag.dx - box.x, box.width, maxX) - box.x;
     const top = dragAxis(event.clientY, drag.dy - box.y, box.height, maxY) - box.y;
     setFixedCoords(element, left, top);
-    positionPlacementTools(element);
+    if (element.id !== "rp-config") positionPlacementTools(element);
   };
   const onPointerUp = async event => {
     if (!drag) return;
@@ -2401,6 +2416,13 @@ function readCoords(key) {
   } catch {}
   return null;
 }
+function fitConfigWindow(panel, coords) {
+  if (!panel) return;
+  const {left, top} = coords ?? panel.getBoundingClientRect();
+  setFixedCoords(panel, clamp(left, 0, Math.max(0, innerWidth - panel.offsetWidth)),
+    clamp(top, 0, Math.max(0, innerHeight - panel.offsetHeight)));
+}
+
 function dragAxis(pointer, offset, size, limit) {
   let value = pointer - offset;
   if (offset < 0) value = Math.min(value, 2 * pointer);
@@ -2547,7 +2569,8 @@ function positionPortraitRail(hud) {
   fitHudElement(hud);
 }
 
-function applySavedPositions() {
+function applySavedPositions(event) {
+  if (event?.type === "resize") fitConfigWindow(document.getElementById("rp-config"));
   positionExpressionShortcuts();
   const hud = document.getElementById("rp-hud");
   const controls = document.getElementById("rp-controls");
@@ -2790,18 +2813,33 @@ function bindAvatarExclusions(panel) {
 function tokenSelectionHTML() {
   if (!game.user.isGM) return `<section class="rp-section rp-compact-card"><h3>${L("Token expressions","Expressions des tokens")}</h3>
     <p>${L("Select one owned token. Its actor’s name matches a unique profile automatically. Link a profile here to override that match for the bar and Stream Deck.","Sélectionnez un token que vous contrôlez. Si son acteur porte le nom d’un seul profil, ses expressions apparaissent automatiquement. Vous pouvez aussi choisir le profil à utiliser pour la barre et le Stream Deck.")}</p>
-    <label>${L("Profile","Profil")}<select data-token-profile><option value="">${L("Automatic","Automatique")}</option>${getProfiles().filter(p=>!p.parentProfileId).map(p=>`<option value="${esc(p.id)}">${esc(p.profileName || p.displayName)}</option>`).join("")}</select></label>
+    <label>${L("Profile","Profil")}<select data-token-profile><option value="">${L("Automatic","Automatique")}</option>${tokenProfileOptions()}</select></label>
     <button type="button" data-token-associate>${L("Link to selected actor","Associer à l’acteur sélectionné")}</button>
     <p data-token-status aria-live="polite"></p></section>`;
   return `<section class="rp-section rp-compact-card"><h3>${L("Token portraits (GM)", "Portraits des tokens (MJ)")}</h3>
     <label class="rp-checkbox"><input type="checkbox" data-token-auto ${game.settings.get(MODULE_ID, "autoTokenPortrait") ? "checked" : ""}> ${L("Activate portrait when selecting a token", "Activer le portrait en sélectionnant un token")}</label>
     <p>${L("One selected token activates its linked profile, or its token artwork. Deselecting returns to Narrator; multiple selection does not switch it.", "Un token sélectionné active son profil associé ou son illustration. Désélectionner revient au narrateur ; une sélection multiple ne le change pas.")}</p>
-    <label>${L("Profile to associate", "Profil à associer")}<select data-token-profile><option value="">${L("Token artwork (no association)", "Illustration du token (sans association)")}</option>${getProfiles().filter(p => !p.parentProfileId).map(p => `<option value="${esc(p.id)}">${esc(p.profileName || p.displayName)}</option>`).join("")}</select></label>
+    <label>${L("Profile to associate", "Profil à associer")}<select data-token-profile><option value="">${L("Token artwork (no association)", "Illustration du token (sans association)")}</option>${tokenProfileOptions()}</select></label>
     <button type="button" data-token-associate>${L("Associate with the selected token’s actor", "Associer à l’acteur du token sélectionné")}</button>
     <p>${L("Saved immediately on the actor for this GM, across all scenes and future token drops. Choose no association to remove the link. The original profile and all its effects are used.", "Enregistrement immédiat sur l’acteur pour ce MJ, sur toutes les cartes et les futurs tokens déposés. Choisir sans association pour retirer le lien. Le profil original et tous ses effets sont utilisés.")}</p>
     <p data-token-status aria-live="polite"></p>
   </section>`;
 }
+function tokenProfileOptions() {
+  return getProfiles().filter(p => !p.parentProfileId)
+    .map(p => `<option value="${esc(p.id)}">${esc(p.profileName || p.displayName)}</option>`).join("");
+}
+
+function refreshTokenProfiles(panel) {
+  const select = panel.querySelector("[data-token-profile]");
+  if (!select) return;
+  const previous = select.value;
+  select.replaceChildren(select.options[0]);
+  select.insertAdjacentHTML("beforeend", tokenProfileOptions());
+  select.value = previous;
+  if (select.selectedIndex < 0) select.selectedIndex = 0;
+}
+
 function bindTokenSelectionUI(panel) {
   const status = panel.querySelector('[data-token-status]');
   panel.querySelector('[data-token-auto]')?.addEventListener('change', async event => {
@@ -2819,7 +2857,46 @@ function bindTokenSelectionUI(panel) {
   });
 }
 
+async function pickProfileImage(input, isCurrent) {
+  // Use the host's configured picker so The Forge controls storage and permissions.
+  const Picker = globalThis.CONFIG?.ux?.FilePicker ?? globalThis.foundry?.applications?.apps?.FilePicker ?? globalThis.FilePicker;
+  try {
+    const picker = new Picker({
+      type: "image", current: input.value.trim(),
+      callback: path => {
+        if (!input.isConnected || !isCurrent() || !path) return;
+        const source = sanitizePortraitSource(path);
+        if (!source) return;
+        input.value = source;
+        for (const type of ["input", "change"]) input.dispatchEvent(new Event(type, {bubbles:true}));
+      }
+    });
+    await picker.render(true);
+    picker.bringToFront?.();
+    // Foundry recalculates the inline z-index on focus. Scope the override to this picker.
+    picker.element?.classList.add("rp-profile-image-picker");
+  } catch {
+    ui.notifications.warn(L("Cannot open the image browser. Check your file permissions.", "Impossible d’ouvrir le sélecteur d’images. Vérifie tes droits d’accès aux fichiers."));
+  }
+}
+
 function bindProfileImageThumbs(panel, fields) {
+  let selection = 0;
+  panel.querySelector(".rp-profile-editor")?.addEventListener("maskyma:profile-editor-selected", () => selection++);
+  for (const name of ["idleImage", "speakingImage"]) {
+    const input = fields[name];
+    if (!input) continue;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "rp-import-image";
+    button.innerHTML = '<i class="fas fa-folder-open" aria-hidden="true"></i> ' + L("Import", "Importer");
+    button.setAttribute("aria-label", L("Import ", "Importer ") + (name === "idleImage" ? L("idle image", "l’image neutre") : L("speaking image", "l’image parlante")));
+    button.addEventListener("click", () => {
+      const current = selection;
+      pickProfileImage(input, () => selection === current && !input.disabled);
+    });
+    input.after(button);
+  }
   // Miniatures locales des URL : mises à jour à la saisie et au changement de profil.
   // Aucune sauvegarde, aucun message réseau et aucun changement des images du HUD.
   const refreshImageUrlThumbs = () => {
@@ -3002,6 +3079,7 @@ function showConfigPanelEN(initialProfileId = "", profileScrollTop = null, edito
 
   const activateConfigTab = async (tab, { persist = true } = {}) => {
     const next = allowedConfigTabs.includes(tab) ? tab : "profiles";
+    if (next === "hud") refreshTokenProfiles(panel);
     for (const button of panel.querySelectorAll("[data-config-tab]")) {
       const active = button.dataset.configTab === next;
       button.classList.toggle("active", active);
@@ -3322,8 +3400,7 @@ function showConfigPanelEN(initialProfileId = "", profileScrollTop = null, edito
     });
   }
   updatePortraitPreloadProgress();
-  applySavedWindowSize(panel, "configWindowSize", { minWidth: 760, minHeight: 560 });
-  makeResizableWindow(panel, panel.querySelector(".rp-resize-handle"), "configWindowSize", { minWidth: 760, minHeight: 560 });
+  bindConfigWindow(panel);
   renderSelectedCategories();
   applyConfigProfileFilter();
   updateMeter(state.lastLevel, voiceThreshold(Number(panel.querySelector('[name="sensitivity"]').value), state.noiseFloor));
@@ -3430,6 +3507,7 @@ function showConfigPanelFR(initialProfileId = "", profileScrollTop = null, edito
 
   const activateConfigTab = async (tab, { persist = true } = {}) => {
     const next = allowedConfigTabs.includes(tab) ? tab : "profiles";
+    if (next === "hud") refreshTokenProfiles(panel);
     for (const button of panel.querySelectorAll("[data-config-tab]")) {
       const active = button.dataset.configTab === next;
       button.classList.toggle("active", active);
@@ -3825,8 +3903,7 @@ function showConfigPanelFR(initialProfileId = "", profileScrollTop = null, edito
     });
   }
   updatePortraitPreloadProgress();
-  applySavedWindowSize(panel, "configWindowSize", { minWidth: 760, minHeight: 560 });
-  makeResizableWindow(panel, panel.querySelector(".rp-resize-handle"), "configWindowSize", { minWidth: 760, minHeight: 560 });
+  bindConfigWindow(panel);
   renderSelectedCategories();
   applyConfigProfileFilter();
   updateMeter(state.lastLevel, voiceThreshold(Number(panel.querySelector('[name="sensitivity"]').value), state.noiseFloor));

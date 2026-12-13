@@ -1,4 +1,4 @@
-# Maskyma for Foundry VTT 1.3.3
+# Maskyma for Foundry VTT 1.3.4
 
 Current release for user testing. Stable fallback available in version 1.3.2.
 
@@ -8,7 +8,10 @@ Back up the world and portrait media before upgrading or reverting. Stop Foundry
 
 ## Downloads
 
-- [Current version for testing 1.3.3](https://github.com/Erliwan/Maskyma/releases/tag/foundry/v1.3.3) · [Download ZIP](releases/Maskyma-Foundry-v1.3.3.zip)
+- [Current version for testing 1.3.4](https://github.com/Erliwan/Maskyma/releases/tag/foundry/v1.3.4) · [Download ZIP](releases/Maskyma-Foundry-v1.3.4.zip)
+  - SHA-256 `90322992476c80c591563f5f38e17fe17bc5b0cd4d1669ea96348f05da9651d3`
+
+- [Previous version 1.3.3](https://github.com/Erliwan/Maskyma/releases/tag/foundry/v1.3.3) · [Download ZIP](releases/Maskyma-Foundry-v1.3.3.zip)
   - SHA-256 `f652e38ed80b356e7fd791c3ca416883816e942bd53ebdd12dc76711eb885817`
 
 - [Stable fallback 1.3.2](https://github.com/Erliwan/Maskyma/releases/tag/foundry/v1.3.2) · [Download ZIP](releases/Maskyma-Foundry-v1.3.2.zip)

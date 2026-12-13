@@ -60,6 +60,8 @@
   transform: translateX(-50%);
   border: 1px solid #777; border-radius: 10px; background: rgba(25,25,25,.98); color: #eee; box-shadow: 0 8px 24px rgba(0,0,0,.45);
 }
+/* Keep the profile picker above #rp-config even when Foundry rewrites its inline layer. */
+.rp-profile-image-picker { z-index: 1002 !important; }
 #rp-config { width: min(430px, calc(100vw - 190px)); max-height: calc(100vh - 138px); overflow: auto; padding: 14px; }
 #rp-profiles-menu { z-index: 1001; width: min(360px, calc(100vw - 190px)); max-height: calc(100vh - 138px); overflow: auto; padding: 12px; }
 #rp-config .rp-config-header, .rp-menu-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 18px; }
@@ -1821,10 +1823,23 @@
   #rp-config .rp-profile-meta label:has(select[name="favoriteSlot"]) {padding-left:15px}
 }
 
-/* Share three desktop tracks. Keep the two independent stacks on small screens. */
-@media (min-width:901px) {
+/* Let the HUD scroll instead of shrinking rows below their content. */
+#rp-config [data-config-tab-panel="hud"] {container:hud-fields / inline-size}
+#rp-config [data-config-tab-panel="hud"] .rp-card-grid {
+  grid-template-columns:minmax(0,1fr);
+  grid-auto-rows:max-content;
+}
+#rp-config [data-config-tab-panel="hud"] .rp-hud-stack > .rp-section {
+  flex:none;min-height:max-content;min-width:0;box-sizing:border-box;overflow-wrap:anywhere;
+}
+#rp-config [data-config-tab-panel="hud"] :is(button,label,.rp-form-grid,input,select) {
+  min-width:0;max-width:100%;box-sizing:border-box;
+}
+#rp-config [data-config-tab-panel="hud"] button {white-space:normal;height:auto}
+@container hud-fields (min-width:901px) {
+  #rp-config [data-config-tab-panel="hud"] .rp-card-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
   #rp-config [data-config-tab-panel="hud"] .rp-card-grid:has([data-avatar-exclusion-list]) {
-    align-items:stretch;grid-template-rows:repeat(3,auto);
+    align-items:stretch;grid-template-rows:repeat(3,max-content);
   }
   #rp-config .rp-hud-stack:has([data-avatar-exclusion-list]),
   #rp-config .rp-hud-stack:has(+ .rp-hud-stack [data-avatar-exclusion-list]) {
@@ -1847,3 +1862,11 @@
 #rp-hud .rp-hud-drag {opacity:.9}
 #rp-gm-detached .rp-gm-drag {cursor:grab}
 :is(#rp-hud,#rp-controls,#rp-shortcuts,#rp-expression-shortcuts) {width:max-content}
+
+
+#rp-config {max-width:100vw;max-height:100vh !important;cursor:move}
+#rp-config > :not(.rp-config-header,.rp-resize-handle) {cursor:auto}
+#rp-config .rp-config-header {cursor:move;touch-action:none;user-select:none}
+#rp-config .rp-editor-images .rp-import-image {flex:0 0 auto;width:auto;white-space:nowrap;margin:0}
+#rp-config .rp-editor-images .rp-image-url-row {gap:8px}
+#rp-config .rp-image-url-row:has(input:disabled) .rp-import-image {display:none}
