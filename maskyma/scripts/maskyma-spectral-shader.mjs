@@ -72,9 +72,11 @@ void main(){
    float detail=noise(m*vec2(3.0+uDensity*.25,1.3)+vec2(age*1.7+curl,age*3.0));
    fuel+=exp(-dist*dist/(width*width))*smoothstep(.18+age*.48,.75,detail+turbulence*.24)*pow(1.0-age,.8)*.6;
   }
-  float heat=smoothstep(.06,1.3,fuel),body=smoothstep(.025,.55,fuel),core=heat*heat;
-  float a=min(.98,body*(.65+.35*heat)*uOpacity)*(1.0-occlusion)*(.8+.2*uGlow);
-  vec3 rgb=mix(uColor*(.65+.35*heat),vec3(1,.95,.65),core*.8);
+  float streak=fbm(m*vec2(4.6,1.45)+vec2(curl*1.8,turbulence));
+  fuel*=.22+1.12*smoothstep(.25,.68,streak);
+  float heat=smoothstep(.04,1.55,fuel),body=smoothstep(.06,.68,fuel),core=heat*heat*smoothstep(.22,.76,streak);
+  float a=min(.98,body*(.78+.55*heat)*uOpacity)*(1.0-occlusion)*(.8+.2*uGlow);
+  vec3 rgb=mix(uColor*(.85+.35*heat),vec3(1,.95,.65),core*.8);
   result=vec4(rgb*a,a);return;
  }
  if(uEffect>7.5&&uEffect<8.5){result=genieMagic(screen,occlusion);return;}
@@ -101,16 +103,16 @@ void main(){
   density+=band*tongues*pow(1.0-age,1.1)*.48;
  }
  float sourceAlpha=occlusion;
- float pockets=smoothstep(.28,.63,fbm(motion*vec2(3.4,1.6)+vec2(curl*1.4,large)));
- density*=pockets;
+ float pockets=smoothstep(.18,.59,fbm(motion*vec2(3.4,1.6)+vec2(curl*1.4,large)));
+ density*=1.6*pockets;
  // Erode weak density instead of retaining a continuous Gaussian fog around the card.
  float body=smoothstep(.045,.40,density);
  float heat=smoothstep(.10,1.05,density);
  float flicker=.55+.45*fbm(motion*vec2(5.5,2.6)+vec2(large*2.0,curl*2.0));
- float alpha=min(.78,body*(.30+.48*heat)*uOpacity*(1.0-sourceAlpha*.96));
+ float alpha=min(.78,body*min(1.0,.56+.72*heat)*uOpacity*(1.0-sourceAlpha*.96));
  vec3 teal=mix(uColor,vec3(.10,.90,.67),.18);
  vec3 rgb=mix(uColor*.36,teal,smoothstep(0.0,.65,heat));
- rgb=mix(rgb,vec3(.69,.95,.92),heat*heat*uGlow*.27);
+ rgb=mix(rgb,vec3(.69,.95,.92),heat*heat*uGlow*.88);
  alpha*=(.88+.12*uGlow)*flicker;
  result=vec4(rgb*alpha,alpha);
 }`;

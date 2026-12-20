@@ -1,3 +1,4 @@
+import {createTriggers,triggerSettings,styleTrigger,triggerEditor} from './maskyma-triggers.mjs';
 import {setDraftLayers,clearDraftLayers} from './maskyma-live-draft.mjs';
 import {warmAnimationBanners} from './maskyma-banner-assets.mjs';
 import {createAnimationSync,normalizeSyncGroup} from './maskyma-animation-sync.mjs';
@@ -26,7 +27,7 @@ function normalizeLayers(raw){
   density:clamp(x.density,1,10),speed:clamp(x.speed,1,x.type==='expression-emotes'?100:10),
   densityPercent:clamp(x.densityPercent??100,25,isPortraitEffect(x.type)?FLAME_LIMITS.densityPercent:500),speedPercent:clamp(x.speedPercent??100,25,isPortraitEffect(x.type)?FLAME_LIMITS.speedPercent:300),
   noteSize:clamp(x.noteSize??100,50,200),
-  activation:['always','only','voice'].includes(x.activation)?x.activation:'always',
+  trigger:triggerSettings(x.trigger),activation:['always','only','voice','entry'].includes(x.activation)?x.activation:'always',
   offsetX:Math.round(Math.max(-360,Math.min(360,Number(x.offsetX)||0))),
   offsetY:Math.round(Math.max(-200,Math.min(200,Number(x.offsetY)||0))),
   extensionTop:Math.round(Math.max(0,Math.min(isPortraitEffect(x.type)?800:400,Number(x.extensionTop??200)))),
@@ -73,46 +74,46 @@ function organize(panel){
  <label class="rp-emote-setting"><input data-emote-key="emoteMirror" type="checkbox">${T('Inverser en miroir','Mirror horizontally')}</label>
  <label class="rp-emote-setting">${T('Expression','Expression')}<select data-emote-key="emote">${EMOTES.map(([id,f,e])=>`<option value="${id}">${T(f,e)}</option>`).join('')}</select></label>
  <label class="rp-emote-setting">${T('Position','Position')}<select data-emote-key="emotePosition"><option value="right">${T('En haut à droite','Upper right')}</option><option value="left">${T('En haut à gauche','Upper left')}</option><option value="top">${T('Au-dessus','Above')}</option></select></label>
- <label class="rp-emote-setting">${T('Taille du symbole','Symbol size')}<input data-emote-key="emoteSize" type="range" min="0" max="300" step="5"><output></output></label>
+ <label class="rp-emote-setting">${T('Taille du symbole','Symbol size')}<input data-emote-key="emoteSize" type="range" min="0" max="300" step="1"><output></output></label>
  <label class="rp-emote-setting">${T('Rotation du symbole','Symbol rotation')}<input data-emote-key="emoteRotation" type="range" min="-180" max="180" step="1"><output></output></label>
  <label class="rp-emote-setting">${T('Nombre de symboles','Symbol count')}<input data-emote-key="emoteCount" type="range" min="1" max="3" step="1"><output></output></label>
- <label class="rp-emote-setting">${T('Opacité','Opacity')}<input data-emote-key="emoteOpacity" type="range" min="0" max="100" step="5"><output></output></label>
+ <label class="rp-emote-setting">${T('Opacité','Opacity')}<input data-emote-key="emoteOpacity" type="range" min="0" max="100" step="1"><output></output></label>
  <label class="rp-emote-setting">${T('Animation du symbole','Symbol animation')}<select data-emote-key="emoteAnimation"><option value="fixed">${T('Fixe','Fixed')}</option><option value="breathing">${T('Respiration','Breathing')}</option><option value="jump">${T('Clignotement','Blinking')}</option><option value="float">${T('Flottement','Floating')}</option></select></label>
- <label class="rp-emote-setting">${T('Taille agrandie (% de la taille de base)','Enlarged size (% of base size)')}<input data-emote-key="emoteJumpSize" type="range" min="100" max="300" step="5"><output></output></label>
- <label class="rp-emote-setting">${T('Amplitude du mouvement','Motion amount')}<input data-emote-key="emoteMotion" type="range" min="0" max="200" step="5"><output></output></label>
+ <label class="rp-emote-setting">${T('Taille agrandie (% de la taille de base)','Enlarged size (% of base size)')}<input data-emote-key="emoteJumpSize" type="range" min="100" max="300" step="1"><output></output></label>
+ <label class="rp-emote-setting">${T('Amplitude du mouvement','Motion amount')}<input data-emote-key="emoteMotion" type="range" min="0" max="200" step="1"><output></output></label>
  <label>${T('Densité','Density')} <input class="rp-background-layer-density" type="range" min="1" max="10" value="5"></label>
- <label class="rp-ember-setting">${T('Multiplicateur de densité','Density multiplier')} <input class="rp-background-layer-density-percent" type="range" min="25" max="500" step="25" value="100"><output class="rp-ember-density-percent-value">100 %</output></label>
- <label>${T('Vitesse','Speed')} <input class="rp-background-layer-speed" type="range" min="1" max="10" value="5"></label>
- <label class="rp-ember-setting">${T('Multiplicateur de vitesse','Speed multiplier')} <input class="rp-background-layer-speed-percent" type="range" min="25" max="300" step="25" value="100"><output class="rp-ember-speed-percent-value">100 %</output></label>
- <label>${T('Taille des notes','Note size')} <input class="rp-background-layer-note-size" type="range" min="50" max="200" step="5" value="100"><output class="rp-background-note-size-value">100 %</output></label>
- <label class="rp-ember-setting">${T('Taille des particules','Particle size')} <input class="rp-background-layer-ember-size" type="range" min="25" max="300" step="25" value="100"><output class="rp-ember-size-value">100 %</output></label>
+ <label class="rp-ember-setting">${T('Multiplicateur de densité','Density multiplier')} <input class="rp-background-layer-density-percent" type="range" min="25" max="500" step="1" value="100"><output class="rp-ember-density-percent-value">100 %</output></label>
+ <label>${T('Vitesse','Speed')} <input class="rp-background-layer-speed" type="range" step="0.1" min="1" max="10" value="5"></label>
+ <label class="rp-ember-setting">${T('Multiplicateur de vitesse','Speed multiplier')} <input class="rp-background-layer-speed-percent" type="range" min="25" max="300" step="1" value="100"><output class="rp-ember-speed-percent-value">100 %</output></label>
+ <label>${T('Taille des notes','Note size')} <input class="rp-background-layer-note-size" type="range" min="50" max="200" step="1" value="100"><output class="rp-background-note-size-value">100 %</output></label>
+ <label class="rp-ember-setting">${T('Taille des particules','Particle size')} <input class="rp-background-layer-ember-size" type="range" min="25" max="300" step="1" value="100"><output class="rp-ember-size-value">100 %</output></label>
  <label class="rp-ember-setting">${T('Palette des braises','Ember palette')} <select class="rp-background-layer-ember-palette"><option value="natural">${T('Feu naturel','Natural fire')}</option><option value="custom">${T('Personnalisée','Custom')}</option></select></label>
- <label class="rp-ember-setting">${T('Influence du vent','Wind influence')} <input class="rp-background-layer-wind" type="range" min="0" max="100" step="5" value="25"><output class="rp-ember-wind-value">25 %</output></label>
- <label class="rp-ember-setting">${T('Intensité lumineuse','Glow intensity')} <input class="rp-background-layer-glow" type="range" min="0" max="100" step="5" value="55"><output class="rp-ember-glow-value">55 %</output></label>
- <label class="rp-flame-setting"><span class="rp-effect-length-label">${T('Hauteur des flammes','Flame height')}</span> <input class="rp-background-layer-flame-height" type="range" min="50" max="${FLAME_LIMITS.height}" step="10" value="160"><output class="rp-flame-height-value">160 %</output></label>
- <label class="rp-flame-setting"><span class="rp-effect-opacity-label">${T('Opacité des flammes','Flame opacity')}</span> <input class="rp-background-layer-flame-opacity" type="range" min="10" max="100" step="5" value="65"><output class="rp-flame-opacity-value">65 %</output></label>
- <label class="rp-flame-setting"><span class="rp-effect-glow-label">${T('Lueur spectrale','Spectral glow')}</span> <input class="rp-background-layer-flame-glow" type="range" min="0" max="100" step="5" value="40"><output class="rp-flame-glow-value">40 %</output></label>
- <label class="rp-fragment-setting">${T('Taille des particules','Particle size')} <input class="rp-background-layer-fragment-size" type="range" min="0" max="400" step="5" value="100"><output class="rp-fragment-size-value">100 %</output></label>
- <label class="rp-fragment-setting">${T('Intensité de désintégration','Disintegration intensity')} <input class="rp-background-layer-fragment-intensity" type="range" min="0" max="100" step="5" value="65"><output class="rp-fragment-intensity-value">65 %</output></label>
- <label class="rp-fragment-setting">${T('Profondeur du grignotage','Erosion depth')} <input class="rp-background-layer-fragment-depth" type="range" min="0" max="100" step="5" value="25"><output class="rp-fragment-depth-value">25 %</output></label>
- <label class="rp-mirror-setting">${T('Taille des fragments','Shard size')} <input class="rp-background-layer-mirror-size" type="range" min="0" max="400" step="5" value="100"><output class="rp-mirror-size-value">100 %</output></label>
- <label class="rp-mirror-setting">${T('Rotation','Rotation')} <input class="rp-background-layer-mirror-rotation" type="range" min="0" max="300" step="5" value="100"><output class="rp-mirror-rotation-value">100 %</output></label>
- <label class="rp-mirror-setting">${T('Intensité des reflets','Reflection intensity')} <input class="rp-background-layer-mirror-reflection" type="range" min="0" max="100" step="5" value="75"><output class="rp-mirror-reflection-value">75 %</output></label>
- <label class="rp-genie-setting">${T('Largeur des volutes','Wisp width')} <input class="rp-background-layer-genie-width" type="range" min="25" max="300" step="5" value="100"><output class="rp-genie-width-value">100 %</output></label>
- <label class="rp-genie-setting">${T('Enroulement','Swirl')} <input class="rp-background-layer-genie-curl" type="range" min="0" max="300" step="5" value="100"><output class="rp-genie-curl-value">100 %</output></label>
- <label class="rp-genie-setting">${T('Intensité du mirage','Mirage intensity')} <input class="rp-background-layer-genie-mirage" type="range" min="0" max="100" step="5" value="65"><output class="rp-genie-mirage-value">65 %</output></label>
+ <label class="rp-ember-setting">${T('Influence du vent','Wind influence')} <input class="rp-background-layer-wind" type="range" min="0" max="100" step="1" value="25"><output class="rp-ember-wind-value">25 %</output></label>
+ <label class="rp-ember-setting">${T('Intensité lumineuse','Glow intensity')} <input class="rp-background-layer-glow" type="range" min="0" max="100" step="1" value="55"><output class="rp-ember-glow-value">55 %</output></label>
+ <label class="rp-flame-setting"><span class="rp-effect-length-label">${T('Hauteur des flammes','Flame height')}</span> <input class="rp-background-layer-flame-height" type="range" min="50" max="${FLAME_LIMITS.height}" step="1" value="160"><output class="rp-flame-height-value">160 %</output></label>
+ <label class="rp-flame-setting"><span class="rp-effect-opacity-label">${T('Opacité des flammes','Flame opacity')}</span> <input class="rp-background-layer-flame-opacity" type="range" min="10" max="100" step="1" value="65"><output class="rp-flame-opacity-value">65 %</output></label>
+ <label class="rp-flame-setting"><span class="rp-effect-glow-label">${T('Lueur spectrale','Spectral glow')}</span> <input class="rp-background-layer-flame-glow" type="range" min="0" max="100" step="1" value="40"><output class="rp-flame-glow-value">40 %</output></label>
+ <label class="rp-fragment-setting">${T('Taille des particules','Particle size')} <input class="rp-background-layer-fragment-size" type="range" min="0" max="400" step="1" value="100"><output class="rp-fragment-size-value">100 %</output></label>
+ <label class="rp-fragment-setting">${T('Intensité de désintégration','Disintegration intensity')} <input class="rp-background-layer-fragment-intensity" type="range" min="0" max="100" step="1" value="65"><output class="rp-fragment-intensity-value">65 %</output></label>
+ <label class="rp-fragment-setting">${T('Profondeur du grignotage','Erosion depth')} <input class="rp-background-layer-fragment-depth" type="range" min="0" max="100" step="1" value="25"><output class="rp-fragment-depth-value">25 %</output></label>
+ <label class="rp-mirror-setting">${T('Taille des fragments','Shard size')} <input class="rp-background-layer-mirror-size" type="range" min="0" max="400" step="1" value="100"><output class="rp-mirror-size-value">100 %</output></label>
+ <label class="rp-mirror-setting">${T('Rotation','Rotation')} <input class="rp-background-layer-mirror-rotation" type="range" min="0" max="300" step="1" value="100"><output class="rp-mirror-rotation-value">100 %</output></label>
+ <label class="rp-mirror-setting">${T('Intensité des reflets','Reflection intensity')} <input class="rp-background-layer-mirror-reflection" type="range" min="0" max="100" step="1" value="75"><output class="rp-mirror-reflection-value">75 %</output></label>
+ <label class="rp-genie-setting">${T('Largeur des volutes','Wisp width')} <input class="rp-background-layer-genie-width" type="range" min="25" max="300" step="1" value="100"><output class="rp-genie-width-value">100 %</output></label>
+ <label class="rp-genie-setting">${T('Enroulement','Swirl')} <input class="rp-background-layer-genie-curl" type="range" min="0" max="300" step="1" value="100"><output class="rp-genie-curl-value">100 %</output></label>
+ <label class="rp-genie-setting">${T('Intensité du mirage','Mirage intensity')} <input class="rp-background-layer-genie-mirage" type="range" min="0" max="100" step="1" value="65"><output class="rp-genie-mirage-value">65 %</output></label>
  <label class="rp-genie-setting">${T('Couleur des étincelles','Spark color')} <input class="rp-background-layer-genie-spark-color" type="color" value="#ffd578"></label>
- <label class="rp-firefly-setting">${T('Taille des lucioles','Firefly size')} <input class="rp-background-layer-firefly-size" type="range" min="0" max="400" step="5" value="100"><output class="rp-firefly-size-value">100 %</output></label>
- <label class="rp-frost-setting">${T('Taille des flocons','Snowflake size')} <input class="rp-background-layer-frost-size" type="range" min="0" max="400" step="5" value="100"><output class="rp-frost-size-value">100 %</output></label>
- <label class="rp-wave-setting">${T('Intensité de l’aura','Aura intensity')} <input class="rp-background-layer-wave-aura" type="range" min="0" max="100" step="5" value="65"><output class="rp-wave-aura-value">65 %</output></label>
- <label>${T('Activation','Activation')} <select class="rp-background-layer-activation"><option value="always">${T('Continue','Always')}</option><option value="only">${T('Parole uniquement','Speech only')}</option><option value="voice">${T('Renforcée pendant la parole','Boost during speech')}</option></select></label>
+ <label class="rp-firefly-setting">${T('Taille des lucioles','Firefly size')} <input class="rp-background-layer-firefly-size" type="range" min="0" max="400" step="1" value="100"><output class="rp-firefly-size-value">100 %</output></label>
+ <label class="rp-frost-setting">${T('Taille des flocons','Snowflake size')} <input class="rp-background-layer-frost-size" type="range" min="0" max="400" step="1" value="100"><output class="rp-frost-size-value">100 %</output></label>
+ <label class="rp-wave-setting">${T('Intensité de l’aura','Aura intensity')} <input class="rp-background-layer-wave-aura" type="range" min="0" max="100" step="1" value="65"><output class="rp-wave-aura-value">65 %</output></label>
+ <label>${T('Activation','Activation')} <select class="rp-background-layer-activation"><option value="always">${T('Continue','Always')}</option><option value="only">${T('Parole uniquement','Speech only')}</option><option value="voice">${T('Booster pendant la parole','Boost during speech')}</option><option value="entry">${T('Apparition','Appearance')}</option></select></label>
  <label>${T('Décalage X','X offset')} <input class="rp-background-layer-offset-x" type="number" min="-360" max="360" step="1" value="0"></label>
  <label>${T('Décalage Y','Y offset')} <input class="rp-background-layer-offset-y" type="number" min="-200" max="200" step="1" value="0"></label>
  <label>${T('Couleur','Color')} <input class="rp-background-layer-color" type="color" value="#74c9ee"></label>
- <label>${T('Extension verticale','Vertical extension')} <input class="rp-background-layer-extension-top" type="range" min="0" max="400" step="20" value="200"><output class="rp-background-extension-top-value">200 px</output></label>
- <label><span class="rp-effect-side-label">${T('Extension latérale','Side extension')}</span> <input class="rp-background-layer-extension-side" type="range" min="0" max="200" step="20" value="60"><output class="rp-background-extension-side-value">60 px</output></label>
+ <label>${T('Extension verticale','Vertical extension')} <input class="rp-background-layer-extension-top" type="range" min="0" max="400" step="1" value="200"><output class="rp-background-extension-top-value">200 px</output></label>
+ <label><span class="rp-effect-side-label">${T('Extension latérale','Side extension')}</span> <input class="rp-background-layer-extension-side" type="range" min="0" max="200" step="1" value="60"><output class="rp-background-extension-side-value">60 px</output></label>
  <label class="rp-background-ending-control">${T('Disparition des notes','Note ending')} <select class="rp-background-layer-ending"><option value="fade">${T('Fondu','Fade')}</option><option value="pop">${T('Éclatement','Pop')}</option><option value="mixed">${T('Aléatoire (fondu / éclatement)','Random (fade / pop)')}</option></select></label>
- <label class="rp-background-fade-start-control">${T("Début de disparition","Fade start")} <input class="rp-background-layer-fade-start" type="range" min="10" max="90" step="5" value="70"><output class="rp-background-fade-start-value">70 %</output></label>
+ <label class="rp-background-fade-start-control">${T("Début de disparition","Fade start")} <input class="rp-background-layer-fade-start" type="range" min="10" max="90" step="1" value="70"><output class="rp-background-fade-start-value">70 %</output></label>
  <fieldset class="rp-background-melody-colors"><legend>${T('Couleurs des notes','Note colors')}</legend>
  ${MELODY_COLORS.map((c,i)=>`<label><input type="checkbox" value="${c}" checked> ${(fr?['Rouge','Bleu','Vert','Jaune','Violet']:['Red','Blue','Green','Yellow','Purple'])[i]}</label>`).join('')}
  </fieldset><fieldset class="rp-background-ember-colors"><legend>${T('Couleurs des braises','Ember colors')}</legend>
@@ -260,6 +261,10 @@ function organize(panel){
  const previewDock=createBackgroundPreviewDock(panel,wrapper,wrapper.querySelector('.rp-background-preview-stage'),T,editor);
  const portraitEffects=createPortraitPreviewEffects(panel,profileImage);
  panel.addEventListener('maskyma:preview-effect',event=>{portraitEffects.focus(event.detail.effect);previewDock.setOpen(true);});
+ const timeline=createTriggers();
+ let replayId=null;
+ const replay=()=>{replayId=active;previewDock.setOpen(true);};
+ const showTriggers=triggerEditor(editor,T,()=>items.find(x=>x.id===active),markDirty,replay);
  const animationSync=createAnimationSync();const speechFades=new Map();let previousTime=0;
  let raf=0,disposed=false;
  const loop=now=>{
@@ -280,26 +285,32 @@ function organize(panel){
    frontCtx.clearRect(0,0,w,h);
    contourStatus.hidden=true;
    animationSync.begin(items,t);
+   timeline.begin(t,loadedId,loadedId,speaking);
    const erosionImages=new Set();
    for(const plane of ['back','front']){
     const target=plane==='front'?frontCtx:ctx;
     for(const originalLayer of [...items].reverse()){
      const synced=animationSync.sample(originalLayer,speaking),layer=synced.layer;
      if(layer.enabled===false||(layer.plane||'back')!==plane)continue;
+     const effect=timeline.sample(layer,synced.time,replayId===layer.id);
+     if(!effect || !effect.alpha)continue;
+     synced.time=effect.time;
      const goal=layer.activation==='only'&&!speaking?0:1;
      const prior=speechFades.get(layer.id)??goal;
      const opacity=layer.type==='expression-emotes'&&layer.activation==='only'&&!speaking?0:synced.opacity??(isPortraitEffect(layer.type)&&layer.activation==='only'?flameSpeechOpacity(prior,speaking,elapsed):prior+(goal-prior)*(1-Math.exp(-elapsed/400)));speechFades.set(layer.id,opacity);
      target.save();target.globalAlpha=opacity;target.translate(side+(layer.offsetX||0),top+(layer.offsetY||0));
-     if(layer.type==='embers')drawEmbers(target,synced.time,layer,speaking&&layer.activation==='voice');
+     styleTrigger(target,effect);
+     if(layer.type==='embers')drawEmbers(target,synced.time,layer,false);
      else if(isPortraitEffect(layer.type)){
-       const report=(layer.type==='expression-emotes'?drawExpressionEmotes:layer.type==='broken-mirror'?drawBrokenMirror:layer.type==='fire-aura'?drawFireAuraHD:layer.type==='genie-mirage'?drawGenieMirageHD:layer.type==='fireflies'?drawFirefliesHD:layer.type==='living-frost'?drawLivingFrostHD:layer.type==='disintegration'?drawDisintegrationHD:layer.type==='magic-wave'?drawMagicWaveHD:layer.type==='shadows'?drawLivingShadowHD:layer.type==='lightning'?drawElectricAuraHD:drawSpectralBorderHD)(target,synced.time,{...layer,_erosionImages:erosionImages},profileImage,speaking&&layer.activation==='voice');
+       const report=(layer.type==='expression-emotes'?drawExpressionEmotes:layer.type==='broken-mirror'?drawBrokenMirror:layer.type==='fire-aura'?drawFireAuraHD:layer.type==='genie-mirage'?drawGenieMirageHD:layer.type==='fireflies'?drawFirefliesHD:layer.type==='living-frost'?drawLivingFrostHD:layer.type==='disintegration'?drawDisintegrationHD:layer.type==='magic-wave'?drawMagicWaveHD:layer.type==='shadows'?drawLivingShadowHD:layer.type==='lightning'?drawElectricAuraHD:drawSpectralBorderHD)(target,synced.time,{...layer,_erosionImages:erosionImages},profileImage,false);
        if(report.state==='failed'){contourStatus.textContent=`${label(layer.type)}: ${T('Impossible de charger le contour du portrait. Vérifiez l’image et ses autorisations d’accès.','Could not load the portrait outline. Check the image and its access permissions.')}`;contourStatus.hidden=false;}
      }
-     else if(layer.type==='melody')drawSimpleMelody(target,synced.time,layer,speaking&&layer.activation==='voice');
+     else if(layer.type==='melody')drawSimpleMelody(target,synced.time,layer,false);
      else drawEffect(target,layer.type,synced.time,0,layer.density,layer.color,{clear:false,background:false,portrait:false});
      target.restore();
     }
    }
+   replayId=null;
    finishPortraitErosionFrame(panel,erosionImages);
    if(profileImage.hidden){
     ctx.fillStyle='#111725';ctx.strokeStyle='#d5b87d';ctx.lineWidth=2;
@@ -372,6 +383,7 @@ function organize(panel){
   editor.querySelector('.rp-background-layer-speed').value=item.speed;
   editor.querySelector('.rp-background-layer-note-size').value=item.noteSize??100;
   editor.querySelector('.rp-background-note-size-value').textContent=`${item.noteSize??100} %`;
+  showTriggers(item);
   editor.querySelector('.rp-background-layer-activation').value=item.activation||'always';
   editor.querySelector('.rp-background-layer-note-size').closest('label').hidden=item.type!=='melody';
   editor.querySelector('.rp-background-layer-color').value=item.color;
@@ -458,7 +470,7 @@ function organize(panel){
  editor.querySelector('.rp-background-layer-ending').addEventListener('change',e=>{const item=items.find(x=>x.id===active);if(item){item.ending=e.target.value;melody.maskymaSetConfig?.(item);markDirty();}});
  editor.querySelector('.rp-background-layer-fade-start').addEventListener('input',e=>{const item=items.find(x=>x.id===active);if(item){item.fadeStart=Number(e.target.value);editor.querySelector('.rp-background-fade-start-value').textContent=`${item.fadeStart} %`;melody.maskymaSetConfig?.(item);markDirty();}});
  editor.querySelector('.rp-background-layer-activation').addEventListener('change',e=>{
-  const item=items.find(x=>x.id===active);if(item){item.activation=e.target.value;melody.maskymaSetConfig?.(item);markDirty();}
+  const item=items.find(x=>x.id===active);if(item){item.activation=e.target.value;showTriggers(item);if(item.activation==="entry")replay();melody.maskymaSetConfig?.(item);markDirty();}
  });
  editor.querySelector('.rp-background-layer-ember-palette').addEventListener('change',e=>{const item=items.find(x=>x.id===active);if(!item)return;item.emberPalette=e.target.value;editor.querySelector('.rp-background-ember-colors').hidden=item.emberPalette==='natural';markDirty();});
  editor.querySelector('.rp-background-ember-colors').addEventListener('change',event=>{const item=items.find(x=>x.id===active);if(!item)return;const checked=[...editor.querySelectorAll('.rp-background-ember-colors input:checked')].map(x=>x.value);if(!checked.length){event.target.checked=true;return;}item.colors=checked;markDirty();});

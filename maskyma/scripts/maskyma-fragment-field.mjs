@@ -18,9 +18,9 @@ export function buildFragments(mask,m,p,withBins=true){
   const travel=p.height*(.45+random(chipSeed+11)*.65)*Math.pow(age,1.35);
   const sway=(Math.sin(age*9+random(chipSeed+13)*6)+.35*Math.sin(age*21+random(chipSeed+41)*6))*travel*(.12+p.wind*.065);
   const x=m.a*point.x+m.c*point.y+m.e+nx*travel-ny*sway;
-  const y=m.b*point.x+m.d*point.y+m.f+ny*travel+nx*sway-travel*age*.18;
-  const size=sizeScale*((.35+Math.pow(random(chipSeed+17),2)*1.5))*(.6+.4*Math.min(2,m.scale))*Math.pow(1-age,1.2);
-  const alpha=(.35+intensity*.65)*smoothstep(0,.08,age)*(1-smoothstep(.45,1,age));
+  const y=m.b*point.x+m.d*point.y+m.f+ny*travel+nx*sway-travel*age*.38;
+  const size=sizeScale*((1.05+Math.pow(random(chipSeed+17),2)*3.95))*(.6+.4*Math.min(2,m.scale))*Math.pow(1-age,.68);
+  const alpha=Math.min(1,.38+intensity*.78)*smoothstep(0,.08,age)*(1-smoothstep(.55,1,age));
   data.set([x,y,size,alpha],i*4);styles.set([random(chipSeed+23)*6.28+p.time*(random(chipSeed+29)-.5)*1.6,.55+random(chipSeed+37)*.6],i*2);
  }
  const result={data,styles,roots,count};
@@ -48,11 +48,15 @@ export function fragmentField(x,y,p,pixelSize){
   const c=Math.cos(angle),s=Math.sin(angle),u=dx*c+dy*s,v=(-dx*s+dy*c)/aspect;
   const rr=(u*u+v*v)/(size*size+pixelSize*pixelSize*.15);
   let body=Math.exp(-rr*1.8)*Math.min(1,size*size/(pixelSize*pixelSize*.25));
+  if(p.effect==='fragment'){
+   const shard=Math.abs(u)+Math.abs(v)*.84;
+   body=(1-smoothstep(size*.72,size+pixelSize*.46,shard))*Math.min(1,size/pixelSize);
+  }
   if(p.effect==='frost'){
    const ray=Math.min(Math.abs(v),Math.abs(v*.5-u*.8660254),Math.abs(v*.5+u*.8660254));
-   body=aspect<0?Math.exp(-rr*1.8):(1-smoothstep(.18,.18+pixelSize*.7,ray))*(1-smoothstep(size*.7,size,Math.hypot(u,v)));
+   body=aspect<0?Math.exp(-rr*1.8):(1-smoothstep(.32,.32+pixelSize*.7,ray))*(1-smoothstep(size*.7,size,Math.hypot(u,v)));
   }
-  const glow=Math.exp(-(dx*dx+dy*dy)/(halo*halo))*(['firefly','genie'].includes(p.effect)?1.2:.35)*p.glow;
+  const glow=Math.exp(-(dx*dx+dy*dy)/(halo*halo))*(['firefly','genie'].includes(p.effect)?1.2:.62)*p.glow;
   core+=body*alpha;energy+=(body+glow)*alpha;
  }
  return [Math.min(1,energy),Math.min(1,core)];
@@ -72,14 +76,18 @@ vec4 disintegration(vec2 screen,float occlusion){
   vec2 q=vec2(delta.x*c+delta.y*s,(-delta.x*s+delta.y*c)/style.y);
   float rr=dot(q,q)/(f.z*f.z+pixel*pixel*.15);
   float body=exp(-rr*1.8)*min(1.0,f.z*f.z/(pixel*pixel*.25));
+  if(uEffect<4.5){
+   float shard=abs(q.x)+abs(q.y)*.84;
+   body=(1.0-smoothstep(f.z*.72,f.z+pixel*.46,shard))*min(1.0,f.z/pixel);
+  }
   if(uEffect>4.5&&uEffect<5.5){
    float ray=min(abs(q.y),min(abs(q.y*.5-q.x*.8660254),abs(q.y*.5+q.x*.8660254)));
-   body=style.y<0.0?exp(-rr*1.8):(1.0-smoothstep(.18,.18+pixel*.7,ray))*(1.0-smoothstep(f.z*.7,f.z,length(q)));
+   body=style.y<0.0?exp(-rr*1.8):(1.0-smoothstep(.32,.32+pixel*.7,ray))*(1.0-smoothstep(f.z*.7,f.z,length(q)));
   }
-  float glow=exp(-dot(delta,delta)/(halo*halo))*(uEffect>6.5?1.2:.35)*uGlow;
+  float glow=exp(-dot(delta,delta)/(halo*halo))*(uEffect>6.5?1.2:.62)*uGlow;
   core+=body*f.w;energy+=(body+glow)*f.w;
  }
  core=min(1.0,core);energy=min(1.0,energy);
  float alpha=min(.95,energy*uOpacity)*(1.0-occlusion);
- return vec4(mix(uColor,vec3(1,.97,.85),core*(uEffect>4.5?.6:.22))*alpha,alpha);
+ return vec4(mix(uColor,vec3(1,.97,.85),core*(uEffect>4.5?.6:.52))*alpha,alpha);
 }`;

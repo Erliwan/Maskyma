@@ -18,9 +18,9 @@ export function buildFrost(mask,m,p,withBins=true){
   const distance=1+p.height*spread*(.4+age*.15);
   const sway=Math.sin(age*5+random(event+13)*6)*p.height*(.04+p.wind*.025)*drift;
   const x=m.a*point.x+m.c*point.y+m.e+nx*distance-ny*sway;
-  const y=m.b*point.x+m.d*point.y+m.f+ny*distance+nx*sway-age*p.height*.12*drift;
-  const flake=i%3===0,size=flake?2.4+random(event+17)*2.2:.65+random(event+17)*1.1;
-  const alpha=smoothstep(0,.15,age)*(1-smoothstep(.7,1,age))*(.65+.15*Math.sin(p.time*2+seed));
+  const y=m.b*point.x+m.d*point.y+m.f+ny*distance+nx*sway-age*p.height*.24*drift;
+  const flake=i%3===0,size=flake?2.53+random(event+17)*2.4:.65+random(event+17)*1.1;
+  const alpha=smoothstep(0,.15,age)*(1-smoothstep(.7,1,age))*(.82+.16*Math.sin(p.time*2+seed));
   add(x,y,size*(p.frostSize??1),alpha,random(event+19)*6+p.time*(random(event+23)-.5)*.6,flake?1:-1);
  }
  }
@@ -30,17 +30,19 @@ export function buildFrost(mask,m,p,withBins=true){
 export function frostAura(x,y,d,p){
  const width=3+p.height*.035,spread=12+p.height*.16;
  const curl=Math.sin(x*.033+p.time*.7)+Math.sin(y*.041-p.time*.55)+.5*Math.sin((x+y)*.06+p.time);
- const edge=Math.exp(-Math.pow((d-2)/width,2))*(.22+.28*p.glow);
+ const edge=Math.exp(-Math.pow((d-2)/width,2))*(.35+.42*p.glow);
  const mist=Math.exp(-Math.pow((d-4-curl*(2+p.wind))/spread,2))*(.045+.035*(curl+2.5)/5);
- return edge+mist;
+ const facets=Math.abs(Math.sin(x*.19+y*.12+curl)*Math.sin(y*.16-x*.21+p.time*.28));
+ return edge+mist*(1.25+3*smoothstep(.55,.95,facets));
 }
 export const frostAuraGLSL=`
 vec4 coldAura(vec2 screen,float occlusion){
  float d=maskAt((uInverse*vec3(screen,1)).xy).y*uScale;
  float width=3.0+uHeight*.035,spread=12.0+uHeight*.16;
  float curl=sin(screen.x*.033+uTime*.7)+sin(screen.y*.041-uTime*.55)+.5*sin((screen.x+screen.y)*.06+uTime);
- float edge=exp(-pow((d-2.0)/width,2.0))*(.22+.28*uGlow);
+ float edge=exp(-pow((d-2.0)/width,2.0))*(.35+.42*uGlow);
  float mist=exp(-pow((d-4.0-curl*(2.0+uWind))/spread,2.0))*(.045+.035*(curl+2.5)/5.0);
- float alpha=min(.95,(edge+mist)*uOpacity)*(1.0-occlusion);
+ float facets=abs(sin(screen.x*.19+screen.y*.12+curl)*sin(screen.y*.16-screen.x*.21+uTime*.28));
+ float alpha=min(.95,(edge+mist*(1.25+3.0*smoothstep(.55,.95,facets)))*uOpacity)*(1.0-occlusion);
  return vec4(uColor*alpha,alpha);
 }`;

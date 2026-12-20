@@ -29,7 +29,7 @@ void main(){
  float edge=length(vLocal)*(1.0+.08*sin(angle*3.0)+.045*cos(angle*5.0));
  float aa=max(.035,fwidth(edge));
  float body=1.0-smoothstep(1.0-aa,1.0+aa,edge);
- float halo=exp(-dot(vLocal,vLocal)*.42)*.18*vLight.y;
+ float halo=exp(-dot(vLocal,vLocal)*.22)*.52*vLight.y;
  halo*=1.0-smoothstep(3.6,4.4,length(vLocal));
  float hot=exp(-dot(vLocal*vec2(1.6,1.2),vLocal*vec2(1.6,1.2)))*max(0.0,vLight.z);
  vec3 rgb=mix(vColor,vec3(1.0,.96,.83),hot*.85);

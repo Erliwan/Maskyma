@@ -23,15 +23,8 @@
 .rp-glow { position: absolute; inset: 14%; border-radius: 50%; opacity: 0; background: radial-gradient(circle, color-mix(in srgb, var(--rp-halo) var(--rp-halo-mix, 60%), transparent), transparent 68%); filter: blur(14px); transform: scale(var(--rp-halo-scale-idle, .8)); transition: opacity 160ms ease, transform 160ms ease; z-index: 1; }
 .rp-name { position: relative; z-index: 4; max-width: 92%; margin-bottom: 4px; padding: 3px 10px; border: 1px solid rgba(255,255,255,.28); border-radius: 8px; color: white; background: rgba(0,0,0,.68); font: 700 16px Signika, sans-serif; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 3px black; }
 .rp-card.rp-speaking .rp-image-idle { opacity: 0; visibility: hidden; }
-.rp-card.rp-speaking .rp-image-speaking { opacity: 1; visibility: visible; animation: rp-bounce 650ms ease-in-out infinite alternate; }
+.rp-card.rp-speaking .rp-image-speaking { opacity: 1; visibility: visible; }
 .rp-card.rp-speaking .rp-glow { opacity: var(--rp-halo-opacity, .60); transform: scale(var(--rp-halo-scale-active, 1.16)); }
-@keyframes rp-bounce { from { transform: translateY(0) scale(1.08); } to { transform: translateY(-7px) scale(1.08); } }
-@keyframes rp-bounce-nozoom { from { transform: translateY(0) scale(1); } to { transform: translateY(-7px) scale(1); } }
-#rp-hud.rp-no-bounce .rp-card.rp-speaking .rp-image-speaking { animation: none; }
-#rp-hud.rp-no-zoom .rp-card.rp-speaking .rp-image-speaking { transform: translateY(0) scale(1); animation-name: rp-bounce-nozoom; }
-#rp-hud.rp-no-glow .rp-glow { display: none; }
-#rp-hud.rp-no-transition .rp-image, #rp-hud.rp-no-transition .rp-glow { transition: none; }
-#rp-hud.rp-no-bounce.rp-no-zoom .rp-card.rp-speaking .rp-image-speaking { transform: none; }
 
 #rp-controls {
   position: fixed; right: 324px; bottom: 8px; z-index: 101; display: flex; align-items: center; gap: var(--rp-control-gap, 4px);
@@ -927,12 +920,6 @@
 #rp-gm-detached:not(.rp-placement-mode) .rp-gm-drag,
 #rp-gm-detached:not(.rp-placement-mode) .rp-gm-attach { display: none; }
 #rp-hud:not(.rp-placement-mode) .rp-gm-eject { display: none; }
-#rp-gm-detached.rp-no-bounce .rp-card.rp-speaking .rp-image-speaking { animation: none; }
-#rp-gm-detached.rp-no-zoom .rp-card.rp-speaking .rp-image-speaking { transform: translateY(0) scale(1); animation-name: rp-bounce-nozoom; }
-#rp-gm-detached.rp-no-glow .rp-glow { display: none; }
-#rp-gm-detached.rp-no-transition .rp-image,
-#rp-gm-detached.rp-no-transition .rp-glow { transition: none; }
-#rp-gm-detached.rp-no-bounce.rp-no-zoom .rp-card.rp-speaking .rp-image-speaking { transform: none; }
 
 /* Maskyma v1.0.0 — extended portrait animation suite */
 #rp-config .rp-animation-controls { display:grid; gap:6px; }
@@ -940,75 +927,48 @@
 #rp-config .rp-animation-control > label:not(.rp-checkbox) { display:grid; grid-template-columns:auto 1fr; gap:5px; align-items:center; font-size:11px; }
 #rp-config .rp-animation-control input[type="range"] { min-width:70px; }
 
-/* Continuous animations live on the whole artwork wrapper/card so they combine with speaking effects. */
-/* Maskyma 1.0.2 animation engine: Chromium-compatible transform keyframes. */
-#rp-hud.rp-breathing .rp-card:not(.rp-speaking) .rp-image-idle,
-#rp-gm-detached.rp-breathing .rp-card:not(.rp-speaking) .rp-image-idle {
-  animation: rp-breathing calc(3.6s / var(--rp-breathing-speed,1)) ease-in-out infinite;
+/* Each portrait composes its own transforms, including the detached GM. */
+.rp-card { animation:var(--rp-drift, none); }
+.rp-card .rp-image, .rp-card .rp-glow { transition:var(--rp-transition, none); }
+.rp-card:not(.rp-speaking) .rp-image-idle { animation:var(--rp-idle, none); }
+.rp-card .rp-image-speaking { transform:scale(1); }
+.rp-card.rp-speaking .rp-image-speaking {
+  transform:scale(var(--rp-zoom,1));
+  animation:var(--rp-speech,none);
+  animation-composition:add;
 }
-#rp-hud.rp-float .rp-card,
-#rp-gm-detached.rp-float .rp-card {
-  animation: rp-float calc(3s / var(--rp-float-speed,1)) ease-in-out infinite;
+.rp-card .rp-glow {
+  display:var(--rp-glow-display,none);
+  background:radial-gradient(circle,color-mix(in srgb,var(--rp-light) var(--rp-halo-mix,60%),transparent),transparent 68%);
+  animation:var(--rp-pulse,none);
 }
-#rp-hud.rp-glow-pulse:not(.rp-no-glow) .rp-card .rp-glow,
-#rp-gm-detached.rp-glow-pulse:not(.rp-no-glow) .rp-card .rp-glow {
-  display: block;
-  animation: rp-glow-pulse calc(2.2s / var(--rp-glowPulse-speed,1)) ease-in-out infinite;
+@keyframes rp-motion-bounce {
+  from { transform:translateY(0); }
+  to { transform:translateY(var(--rp-bounce-y)); }
 }
-#rp-hud.rp-shake .rp-card.rp-speaking .rp-image-speaking,
-#rp-gm-detached.rp-shake .rp-card.rp-speaking .rp-image-speaking {
-  animation: rp-shake calc(.18s / var(--rp-shake-speed,1)) linear infinite;
-}
-#rp-hud.rp-pop .rp-card.rp-speaking .rp-image-speaking,
-#rp-gm-detached.rp-pop .rp-card.rp-speaking .rp-image-speaking {
-  animation: rp-pop calc(.42s / var(--rp-pop-speed,1)) cubic-bezier(.2,.9,.3,1.35) both;
-}
-#rp-hud.rp-tilt .rp-card.rp-speaking .rp-image-speaking,
-#rp-gm-detached.rp-tilt .rp-card.rp-speaking .rp-image-speaking {
-  animation: rp-tilt calc(.7s / var(--rp-tilt-speed,1)) ease-in-out infinite alternate;
-}
-#rp-hud.rp-slide .rp-card.rp-speaking .rp-image-speaking,
-#rp-gm-detached.rp-slide .rp-card.rp-speaking .rp-image-speaking {
-  animation: rp-slide calc(.65s / var(--rp-slide-speed,1)) ease-in-out infinite alternate;
-}
-
 @keyframes rp-breathing {
   0%,100% { transform: translateY(0) scale(.96); }
   50% { transform: translateY(0) scale(var(--rp-breathing-max, .985)); }
 }
 @keyframes rp-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(var(--rp-float-y,-6px)); } }
 @keyframes rp-glow-pulse { 0%,100% { opacity: var(--rp-glow-pulse-low,.27); } 50% { opacity: var(--rp-halo-opacity,.60); } }
-@keyframes rp-shake {
-  0%,100% { transform: translate(0,0) rotate(0deg) scale(1.08); }
-  12% { transform: translate(calc(-1 * var(--rp-shake-x,4px)), calc(.35 * var(--rp-shake-x,4px))) rotate(-1.5deg) scale(1.08); }
-  29% { transform: translate(calc(.7 * var(--rp-shake-x,4px)), calc(-.6 * var(--rp-shake-x,4px))) rotate(1.2deg) scale(1.08); }
-  47% { transform: translate(calc(-.4 * var(--rp-shake-x,4px)), calc(-.25 * var(--rp-shake-x,4px))) rotate(-.8deg) scale(1.08); }
-  66% { transform: translate(var(--rp-shake-x,4px), calc(.45 * var(--rp-shake-x,4px))) rotate(1.6deg) scale(1.08); }
-  84% { transform: translate(calc(-.6 * var(--rp-shake-x,4px)), calc(.15 * var(--rp-shake-x,4px))) rotate(-1deg) scale(1.08); }
+@keyframes rp-motion-shake {
+  0%,100% { transform:translate(0,0); }
+  20%,60% { transform:translate(calc(-1 * var(--rp-shake-x)),calc(.35 * var(--rp-shake-x))); }
+  40%,80% { transform:translate(var(--rp-shake-x),calc(-.4 * var(--rp-shake-x))); }
 }
-@keyframes rp-pop {
-  0% { transform: translateY(0) scale(var(--rp-pop-min,.91)); }
-  70% { transform: translateY(0) scale(var(--rp-pop-max,1.06)); }
-  100% { transform: translateY(0) scale(1.08); }
+@keyframes rp-motion-pop {
+  0% { transform:scale(var(--rp-pop-min)); }
+  70% { transform:scale(var(--rp-pop-max)); }
+  100% { transform:scale(1); }
 }
-@keyframes rp-tilt {
-  from { transform: translateY(0) scale(1.08) rotate(calc(-1 * var(--rp-tilt-deg,2.5deg))); }
-  to { transform: translateY(0) scale(1.08) rotate(var(--rp-tilt-deg,2.5deg)); }
+@keyframes rp-motion-tilt {
+  from { transform:rotate(calc(-1 * var(--rp-tilt-deg))); }
+  to { transform:rotate(var(--rp-tilt-deg)); }
 }
-@keyframes rp-slide {
-  from { transform: translateX(calc(-1 * var(--rp-slide-x,5px))) scale(1.08); }
-  to { transform: translateX(var(--rp-slide-x,5px)) scale(1.08); }
-}
-/* Preserve no-zoom mode for the new speech animations. */
-#rp-hud.rp-no-zoom.rp-shake .rp-card.rp-speaking .rp-image-speaking,
-#rp-gm-detached.rp-no-zoom.rp-shake .rp-card.rp-speaking .rp-image-speaking { animation-name: rp-shake-nozoom; }
-@keyframes rp-shake-nozoom {
-  0%,100% { transform:translate(0,0) rotate(0deg) scale(1); }
-  12% { transform:translate(calc(-1 * var(--rp-shake-x,4px)),calc(.35 * var(--rp-shake-x,4px))) rotate(-1.5deg) scale(1); }
-  29% { transform:translate(calc(.7 * var(--rp-shake-x,4px)),calc(-.6 * var(--rp-shake-x,4px))) rotate(1.2deg) scale(1); }
-  47% { transform:translate(calc(-.4 * var(--rp-shake-x,4px)),calc(-.25 * var(--rp-shake-x,4px))) rotate(-.8deg) scale(1); }
-  66% { transform:translate(var(--rp-shake-x,4px),calc(.45 * var(--rp-shake-x,4px))) rotate(1.6deg) scale(1); }
-  84% { transform:translate(calc(-.6 * var(--rp-shake-x,4px)),calc(.15 * var(--rp-shake-x,4px))) rotate(-1deg) scale(1); }
+@keyframes rp-motion-slide {
+  from { transform:translateX(calc(-1 * var(--rp-slide-x))); }
+  to { transform:translateX(var(--rp-slide-x)); }
 }
 
 @media (max-width: 1050px) { #rp-config .rp-animation-control { grid-template-columns:1fr; } }
@@ -1657,7 +1617,6 @@
 #rp-config .rp-glow-pulse-color-settings .rp-color-row {display:flex;align-items:center;gap:10px;}
 #rp-config .rp-glow-pulse-color-settings input[type="color"] {flex:0 0 58px;height:39px;cursor:pointer;}
 #rp-config .rp-glow-pulse-color-settings input[type="text"] {flex:1;min-width:0;}
-#rp-hud.rp-glow-pulse .rp-card .rp-glow,#rp-gm-detached.rp-glow-pulse .rp-card .rp-glow {background:radial-gradient(circle,color-mix(in srgb,var(--rp-glow-pulse-color,#50beff) var(--rp-halo-mix,60%),transparent),transparent 68%);}
 
 /* Crimson Veil — chiffres de version sur une même ligne de base. */
 #rp-config .rp-maskyma-version-text,
@@ -1838,11 +1797,10 @@
 #rp-config [data-config-tab-panel="hud"] button {white-space:normal;height:auto}
 @container hud-fields (min-width:901px) {
   #rp-config [data-config-tab-panel="hud"] .rp-card-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
-  #rp-config [data-config-tab-panel="hud"] .rp-card-grid:has([data-avatar-exclusion-list]) {
+  #rp-config [data-config-tab-panel="hud"] .rp-card-grid {
     align-items:stretch;grid-template-rows:repeat(3,max-content);
   }
-  #rp-config .rp-hud-stack:has([data-avatar-exclusion-list]),
-  #rp-config .rp-hud-stack:has(+ .rp-hud-stack [data-avatar-exclusion-list]) {
+  #rp-config [data-config-tab-panel="hud"] .rp-hud-stack {
     display:grid;grid-row:1/4;grid-template-rows:subgrid;
   }
   #rp-config .rp-hud-stack > .rp-section:has([data-avatar-exclusion-list]) {
@@ -1870,3 +1828,32 @@
 #rp-config .rp-editor-images .rp-import-image {flex:0 0 auto;width:auto;white-space:nowrap;margin:0}
 #rp-config .rp-editor-images .rp-image-url-row {gap:8px}
 #rp-config .rp-image-url-row:has(input:disabled) .rp-import-image {display:none}
+
+#rp-config .rp-portrait-visibility { grid-column:1/-1; min-width:0; border-top:1px solid #ad8b4944; padding-top:8px; }
+#rp-config .rp-portrait-visibility summary { cursor:pointer; font-weight:bold; }
+#rp-config .rp-portrait-users { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:6px 12px; max-height:8rem; overflow:auto; margin-top:8px; }
+#rp-config .rp-portrait-users label { display:flex; gap:6px; align-items:center; min-width:0; margin:0; }
+#rp-config .rp-portrait-users span, #rp-config .rp-expression-row span { overflow-wrap:anywhere; min-width:0; }
+#rp-config .rp-expression-row { flex-wrap:wrap; gap:6px; }
+#rp-config .rp-expression-row [data-expression-move] { min-width:32px; padding:4px 8px; }
+
+/* Normalize the visible player artwork independently of image resolution and padding. */
+#rp-hud .rp-player-card > .rp-image[data-visible-ratio] {
+  inset:var(--rp-art-top) auto auto var(--rp-art-left);
+  width:var(--rp-art-width); height:var(--rp-art-height);
+  max-width:none; max-height:none;
+  transform-origin:var(--rp-art-pivot);
+  pointer-events:none;
+}
+#rp-hud .rp-player-card {
+  --rp-side-space:calc(var(--rp-card-size) * max(0, (max(var(--rp-idle-ratio,0), var(--rp-talk-ratio,0)) - 1) / 2));
+}
+#rp-hud.rp-layout-horizontal .rp-portrait-list .rp-player-card {
+  margin-inline:var(--rp-side-space);
+}
+#rp-hud.rp-layout-horizontal .rp-portrait-list .rp-card + .rp-player-card {
+  margin-left:var(--rp-side-space);
+}
+#rp-hud.rp-layout-vertical .rp-portrait-list .rp-card + .rp-player-card {margin-top:0}
+#rp-hud.rp-layout-vertical .rp-player-card {margin-inline:var(--rp-side-space)}
+#rp-hud:not(.rp-placement-mode) .rp-player-card .rp-image { pointer-events:auto; }

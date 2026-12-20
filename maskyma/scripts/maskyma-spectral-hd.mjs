@@ -234,12 +234,12 @@ function drawCPU(ctx,mask,m,p,time){
   if(['wave','fragment','frost','firefly'].includes(p.effect)){
    let [energy,core]=['fragment','frost','firefly'].includes(p.effect)?fragmentField(sx,sy,p,Math.max(w/rw,h/rh)):magicWaveField(sx,sy,p,Math.max(w/rw,h/rh),sample(sx,sy)),idx=(y*rw+x)*4,white=[1,.97,.85];
    if(p.effect==='frost'&&p.fragments.count)energy+=frostAura(sx,sy,sample(sx,sy),p);
-   for(let c=0;c<3;c++)data[idx+c]=255*(p.color[c]*(1-core*(p.effect==='fragment'?.22:.6))+white[c]*core*(p.effect==='fragment'?.22:.6));
+   for(let c=0;c<3;c++)data[idx+c]=255*(p.color[c]*(1-core*(p.effect==='fragment'?.52:.6))+white[c]*core*(p.effect==='fragment'?.52:.6));
    data[idx+3]=255*Math.min(.95,energy*p.opacity)*(1-occlusion);continue;
   }
   if(p.effect==='shadow'){
    const [alpha,cloud]=shadowField(sx,sy,p,sample,occlusion),idx=(y*rw+x)*4;
-   for(let c=0;c<3;c++)data[idx+c]=255*p.color[c]*(.65+.35*cloud);
+   for(let c=0;c<3;c++)data[idx+c]=255*p.color[c]*(.38+.86*cloud);
    data[idx+3]=255*alpha;continue;
   }
   if(p.effect==='electric'){
@@ -258,11 +258,13 @@ function drawCPU(ctx,mask,m,p,time){
     const detail=noise(mx*(3+p.density*.25)+age*1.7+curl,my*1.3+age*3);
     fuel+=Math.exp(-dist*dist/(width*width))*smoothstep(.18+age*.48,.75,detail+turbulence*.24)*Math.pow(1-age,.8)*.6;
    }
-   const heat=smoothstep(.06,1.3,fuel),body=smoothstep(.025,.55,fuel),core=heat*heat;
+   const streak=fbm(mx*4.6+curl*1.8,my*1.45+turbulence);
+   fuel*=.22+1.12*smoothstep(.25,.68,streak);
+   const heat=smoothstep(.04,1.55,fuel),body=smoothstep(.06,.68,fuel),core=heat*heat*smoothstep(.22,.76,streak);
    const [sparkEnergy]=fragmentField(sx,sy,p,Math.max(w/rw,h/rh));
-   const a=Math.min(.98,(body*(.65+.35*heat)+sparkEnergy*.75)*p.opacity)*(1-occlusion);
+   const a=Math.min(.98,(body*(.78+.55*heat)+sparkEnergy*.95)*p.opacity)*(1-occlusion);
    const idx=(y*rw+x)*4;
-   for(let c=0;c<3;c++)data[idx+c]=255*(p.color[c]*(.65+.35*heat)*(1-core*.8)+[1,.95,.65][c]*core*.8);
+   for(let c=0;c<3;c++)data[idx+c]=255*(p.color[c]*(.85+.35*heat)*(1-core*.8)+[1,.95,.65][c]*core*.8);
    data[idx+3]=255*a*(.8+.2*p.glow);continue;
   }
   const large=fbm(mx*1.8,my),curl=fbm(mx*1.17+4.2,my*1.17-p.time*.12);
@@ -274,11 +276,11 @@ function drawCPU(ctx,mask,m,p,time){
    const detail=noise(mx*(2.5+p.density*.3)+curl*1.7+age*2.3,my*.85+age*1.4);
    density+=Math.exp(-dist*dist/(width*width))*smoothstep(.36+age*.27,.74,detail+large*.12)*Math.pow(1-age,1.1)*.60;
   }
-  density*=smoothstep(.28,.63,fbm(mx*3.4+curl*1.4,my*1.6+large));
+  density*=1.6*smoothstep(.18,.59,fbm(mx*3.4+curl*1.4,my*1.6+large));
   const body=smoothstep(.045,.40,density),heat=smoothstep(.10,1.05,density);
   const flicker=.55+.45*fbm(mx*5.5+large*2,my*2.6+curl*2);
-  const a=Math.min(.78,body*(.30+.48*heat)*p.opacity*(1-occlusion*.96))*(.88+.12*p.glow)*flicker;
-  const idx=(y*rw+x)*4,blend=smoothstep(0,.65,heat),core=heat*heat*p.glow*.27;
+  const a=Math.min(.78,body*Math.min(1,.56+.72*heat)*p.opacity*(1-occlusion*.96))*(.88+.12*p.glow)*flicker;
+  const idx=(y*rw+x)*4,blend=smoothstep(0,.65,heat),core=heat*heat*p.glow*.88;
   for(let c=0;c<3;c++){const color=p.color[c]*.36*(1-blend)+teal[c]*blend;data[idx+c]=255*(color*(1-core)+coreColor[c]*core);}
   data[idx+3]=255*a;
  }

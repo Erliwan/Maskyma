@@ -17,7 +17,8 @@ export function createPortraitPreviewEffects(panel,image){
  function update(time,speaking,displayScale=1){
   const enabled=name=>selected===name||Boolean(field(name+'Enabled')?.checked)&&(!speech.includes(name)||speaking);
   const transition=enabled('transition');
-  const targetScale=selected==='zoom'?1.08:speaking?(enabled('zoom')?1.08:1):.96;
+  const zoom=enabled('zoom')?1+.0016*number('zoomIntensity',50,0,150):1;
+  const targetScale=selected==='zoom'||speaking?zoom:.96;
   const targetBrightness=speaking?1.08:.72,targetSaturation=speaking?1.1:.85;
   if(speaking!==lastSpeaking){
    if(speaking)popStart=time;
@@ -25,7 +26,7 @@ export function createPortraitPreviewEffects(panel,image){
   }
   if(selected==='pop'&&popStart===-Infinity)popStart=time;
   if(!transition)transitionStart=-Infinity;
-  const progress=Math.min(1,Math.max(0,(time-transitionStart)/.15)),ease=progress*progress*(3-2*progress);
+  const progress=Math.min(1,Math.max(0,(time-transitionStart)*number("zoomSpeed",100,5,1500)/15)),ease=progress*progress*(3-2*progress);
   let x=0,y=0,scale=oldScale+(targetScale-oldScale)*ease,angle=0;
   const brightness=oldBrightness+(targetBrightness-oldBrightness)*ease,saturation=oldSaturation+(targetSaturation-oldSaturation)*ease;
   const opacity=transition?Math.min(1,Math.max(0,(time-transitionStart)/.12)):1;
@@ -34,14 +35,14 @@ export function createPortraitPreviewEffects(panel,image){
   const filters=[`brightness(${brightness}) saturate(${saturation})`];
   for(const name of [...speech,'breathing','float','glowPulse']){
    if(!enabled(name))continue;
-   const amount=number(name+'Intensity',50,0,100)/100,speed=number(name+'Speed',100,10,1000)/100;
+   const amount=number(name+'Intensity',50,0,150)/100,speed=number(name+'Speed',100,5,1500)/100;
    const phase=time*Math.PI*speed,wave=(1-Math.cos(phase))/2;
    if(name==='breathing'&&!speaking)scale=.96+.045*amount*(1-Math.cos(time*2*Math.PI*speed/3.6))/2;
    if(name==='pop'){
     const phase=Math.min(1,Math.max(0,(time-popStart)/(.42/speed)));
-    const min=1.08-.18*amount,max=1.08+.12*amount;
+    const min=zoom*(1-.18*amount),max=zoom*(1+.12*amount);
     const t=phase<.7?phase/.7:(phase-.7)/.3,e=t*t*(3-2*t);
-    scale=phase<.7?min+(max-min)*e:max+(1.08-max)*e;
+    scale=phase<.7?min+(max-min)*e:max+(zoom-max)*e;
    }
    if(['bounce','float'].includes(name))y-=amount*12*wave;
    if(name==='tilt')angle+=amount*10*Math.sin(phase);

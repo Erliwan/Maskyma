@@ -1,3 +1,6 @@
+import {showSpeech,linkedActor,watchImageSize} from './maskyma-portrait-transition.mjs';
+import {motionVariables} from './maskyma-motion.mjs';
+import { showImagePicker } from "./maskyma-compatibility.mjs";
 import {preparePortraitMask} from './maskyma-spectral-hd.mjs';
 import {installConfigDraft} from './maskyma-config-draft.mjs';
 import {createLivePortraitDraft} from './maskyma-live-draft.mjs';
@@ -6,7 +9,7 @@ import {renderExpressionBar} from './maskyma-expression-bar.mjs';
 import { getMaskymaLanguage } from "./maskyma-language.mjs";
 import { isExpressionChange, renderExpressionCrossfade, clearExpressionCrossfades } from "./maskyma-expression-fade.mjs";
 import { expressionRoot, expressionFamily, expressionAllowed } from "./maskyma-expressions.mjs";
-import { createTokenSelection, excludedActorIds, tokenExcluded, profileExcluded } from "./maskyma-token-selection.mjs";
+import { createTokenSelection, sourceActor, excludedActorIds, tokenExcluded, profileExcluded } from "./maskyma-token-selection.mjs";
 import { uid, esc, clamp, cloneData, validHex, normalizeCategoryLabel, categoryKey, dedupeCategories, sanitizeSocketText, sanitizePortraitSource, isAnimatedImageCandidate } from "./utils.mjs";
 // Maskyma Core 1.2 — unified runtime
 // Phase 2: shared behavior code with localized UI renderers.
@@ -99,6 +102,7 @@ Hooks.once("init", () => {
   registerSetting("gmDetached", L("GM portrait detached from the rail", "Portrait MJ détaché du rail"), Boolean, false, false, { onChange: renderHUD });
   registerSetting("gmPortraitCoords", L("Independent GM portrait position", "Position indépendante du portrait MJ"), String, "", false, { onChange: applySavedPositions });
   registerSetting("gmCrossfadeDuration", L("GM/NPC crossfade duration", "Durée du fondu MJ/PNJ"), Number, 350, false);
+  registerSetting("restartSpeech", L("Restart speaking images","Relancer les images parlantes"), Boolean, true, false);
   registerSetting("preloadPortraits", L("Preload portraits and expressions", "Précharger les portraits et expressions"), Boolean, true, false, { onChange: value => { if (value) schedulePortraitPreload(); else clearPortraitPreloadCache(); } });
   registerSetting("hudPosition", L("Legacy HUD position", "Ancienne position du HUD"), String, "bottom-center", false);
 
@@ -106,22 +110,22 @@ Hooks.once("init", () => {
   registerSetting("layout", L("Portrait orientation", "Orientation des portraits"), String, "horizontal", false, { onChange: renderHUD });
   registerSetting("controlsLayout", L("Control bar orientation", "Orientation de la barre de commandes"), String, "horizontal", false, { onChange: rebuildUI });
   registerSetting("portraitGap", L("Portrait spacing", "Espacement des portraits"), Number, 18, false, { onChange: renderHUD });
-  registerSetting("zoomEnabled", L("Animation: zoom", "Animation : zoom"), Boolean, false, false, { onChange: renderHUD });
-  registerSetting("bounceEnabled", L("Animation: bounce", "Animation : rebond"), Boolean, false, false, { onChange: renderHUD });
-  registerSetting("glowEnabled", L("Animation: halo", "Animation : halo"), Boolean, false, false, { onChange: renderHUD });
-  registerSetting("transitionEnabled", L("Animation: transition", "Animation : transition"), Boolean, true, false, { onChange: renderHUD });
-  // Maskyma animation suite — client-local appearance preferences.
-  registerSetting("shakeEnabled", L("Animation: shake", "Animation : secousse"), Boolean, false, false, { onChange: renderHUD });
-  registerSetting("popEnabled", L("Animation: pop", "Animation : impulsion"), Boolean, false, false, { onChange: renderHUD });
-  registerSetting("tiltEnabled", L("Animation: tilt", "Animation : inclinaison"), Boolean, false, false, { onChange: renderHUD });
-  registerSetting("slideEnabled", L("Animation: slide", "Animation : glissement"), Boolean, false, false, { onChange: renderHUD });
-  registerSetting("breathingEnabled", L("Animation: breathing", "Animation : respiration"), Boolean, false, false, { onChange: renderHUD });
-  registerSetting("floatEnabled", L("Animation: float", "Animation : flottement"), Boolean, false, false, { onChange: renderHUD });
-  registerSetting("glowPulseEnabled", L("Animation: glow pulse", "Animation : pulsation lumineuse"), Boolean, false, false, { onChange: renderHUD });
-  registerSetting("glowPulseColor", L("Glow Pulse color", "Couleur de la pulsation lumineuse"), String, "#50beff", false, { onChange: renderHUD });
+  registerSetting("zoomEnabled", L("Animation: zoom", "Animation : zoom"), Boolean, false, false);
+  registerSetting("bounceEnabled", L("Animation: bounce", "Animation : rebond"), Boolean, false, false);
+  registerSetting("glowEnabled", L("Animation: halo", "Animation : halo"), Boolean, false, false);
+  registerSetting("transitionEnabled", L("Animation: transition", "Animation : transition"), Boolean, true, false);
+  // Legacy client settings mirror the profile. Repaint once when its config is ready.
+  registerSetting("shakeEnabled", L("Animation: shake", "Animation : secousse"), Boolean, false, false);
+  registerSetting("popEnabled", L("Animation: pop", "Animation : impulsion"), Boolean, false, false);
+  registerSetting("tiltEnabled", L("Animation: tilt", "Animation : inclinaison"), Boolean, false, false);
+  registerSetting("slideEnabled", L("Animation: slide", "Animation : glissement"), Boolean, false, false);
+  registerSetting("breathingEnabled", L("Animation: breathing", "Animation : respiration"), Boolean, false, false);
+  registerSetting("floatEnabled", L("Animation: float", "Animation : flottement"), Boolean, false, false);
+  registerSetting("glowPulseEnabled", L("Animation: glow pulse", "Animation : pulsation lumineuse"), Boolean, false, false);
+  registerSetting("glowPulseColor", L("Glow Pulse color", "Couleur de la pulsation lumineuse"), String, "#50beff", false);
   for (const animation of ["zoom","bounce","shake","pop","tilt","slide","breathing","float","glowPulse"]) {
-    if (CURRENT_LANGUAGE === "fr") { registerSetting(`${animation}Intensity`, `Intensité : ${animation}`, Number, 50, false, { onChange: renderHUD }); } else { registerSetting(`${animation}Intensity`, `Intensity: ${animation}`, Number, 50, false, { onChange: renderHUD }); }
-    if (CURRENT_LANGUAGE === "fr") { registerSetting(`${animation}Speed`, `Vitesse : ${animation}`, Number, 100, false, { onChange: renderHUD }); } else { registerSetting(`${animation}Speed`, `Speed: ${animation}`, Number, 100, false, { onChange: renderHUD }); }
+    if (CURRENT_LANGUAGE === "fr") { registerSetting(`${animation}Intensity`, `Intensité : ${animation}`, Number, 50, false); } else { registerSetting(`${animation}Intensity`, `Intensity: ${animation}`, Number, 50, false); }
+    if (CURRENT_LANGUAGE === "fr") { registerSetting(`${animation}Speed`, `Vitesse : ${animation}`, Number, 100, false); } else { registerSetting(`${animation}Speed`, `Speed: ${animation}`, Number, 100, false); }
   }
   // Legacy global halo retained only for migration to per-profile colors.
   registerSetting("haloColor", L("Legacy global halo color", "Ancienne couleur globale du halo"), String, "#50beff", false);
@@ -168,7 +172,7 @@ Hooks.once("init", () => {
   const api = {
     // Profiles
     activateProfile: (profileId) => activateProfile(profileId, { notify: false }),
-    getExpressionContext,
+    getExpressionContext, replayAppearance,
     activateExpression,
     activateNarrator: () => activateNarrator({ notify: false }),
     activateFavorite: (slot) => activateFavorite(slot, { notify: false }),
@@ -233,6 +237,7 @@ Hooks.once("ready", async () => {
   document.documentElement.dataset.maskymaTheme = "opera";
   void warmMenuAssets();
   void refreshInstalledVersion();
+  loadPortraitVisibility();
   await loadPersonalProfileData();
   await migrateProfiles();
   registerSocketOnce();
@@ -242,7 +247,7 @@ Hooks.once("ready", async () => {
     reportError: error => { console.error("Maskyma | Token portrait", error); ui.notifications.error(L("Could not activate the token portrait.", "Impossible d’activer le portrait du token.")); }
   });
   rebuildUI();
-  // Foundry v14 can rebuild parts of the interface just after ready. Re-render
+  // Foundry can rebuild parts of the interface just after ready. Re-render
   // the shortcut bar once the initial layout has settled so it cannot vanish.
   await prepareAndAnnounceConfig();
   requestConfigs();
@@ -302,6 +307,7 @@ function registerKeybindings() {
   // Checking game.user.isGM here is unreliable because user data may not yet be ready during init.
   register("hoveredToken", L("Use hovered token as temporary avatar", "Utiliser le token survolé comme avatar temporaire"), () => useHoveredToken({ notify: false }), true);
 
+  register("replayAppearance", L("Replay appearance","Rejouer l’apparition"), replayAppearance);
   register("resetHudPositions", L("Reset HUD positions", "Réinitialiser les positions du HUD"), resetHudPositions);
   register("toggleMicrophone", L("Toggle microphone", "Activer / couper le microphone"), () => toggleMicrophone({ silent: true }));
   register("enableMicrophone", L("Enable microphone", "Activer le microphone"), () => enableMicrophone({ silent: true }));
@@ -341,7 +347,7 @@ function keybinding(name, callback, gmOnly = false) {
 
 
 function getModuleVersion() {
-  return installedVersion || String(game.modules?.get?.(MODULE_ID)?.version || "1.3.4");
+  return installedVersion || String(game.modules?.get?.(MODULE_ID)?.version || "1.3.5");
 }
 async function refreshInstalledVersion() {
   try {
@@ -441,12 +447,21 @@ function preloadPortraitUrl(url) {
     img.onload = async () => {
       if (typeof img.decode === "function") { try { await img.decode(); } catch {} }
       // Retain the decoded object and also warm the cache used by resolveImages().
+      // Keep animated candidates bounded. The displayed pair stays live in the HUD.
+      if (isAnimatedImageCandidate(src)) {
+        const animated = [...portraitPreloadImages.keys()].filter(isAnimatedImageCandidate);
+        if (animated.length >= 8) {
+          portraitPreloadImages.delete(animated[0]);
+          portraitPreloadCache.delete(animated[0]);
+          state.imageCache.delete(animated[0]);
+        }
+      }
       portraitPreloadImages.set(src, img);
       if (!state.imageCache.has(src)) state.imageCache.set(src, Promise.resolve({ ok: true, url: src }));
       // Force one compositor pass off-screen. This is especially useful for animated WebP/GIF.
       try {
-        const warm = document.createElement("img");
-        warm.src = src; warm.alt = ""; warm.setAttribute("aria-hidden", "true");
+        const warm = img;
+        warm.alt = ""; warm.setAttribute("aria-hidden", "true");
         warm.style.cssText = "position:fixed;left:-10000px;top:-10000px;width:2px;height:2px;opacity:0.001;pointer-events:none";
         document.body.appendChild(warm);
         requestAnimationFrame(() => requestAnimationFrame(() => warm.remove()));
@@ -561,11 +576,42 @@ function installExpressionEditor(panel) {
     if (!root) { section.innerHTML = `<p>${L("Save a character profile first. Expressions are unavailable for the temporary avatar template.", "Enregistre d’abord un profil de personnage. Les expressions ne sont pas disponibles pour le modèle d’avatar temporaire.")}</p>`; return; }
     section.innerHTML = `<h4>${L("Expressions of", "Expressions de")} ${esc(root.profileName)}</h4><p>${L("Create an expression, then edit its images, animations and halo in the other tabs. Each expression has independent settings. Save the current edits before switching.", "Crée une expression, puis règle ses images, animations et halo dans les autres onglets. Chaque expression possède ses propres réglages. Enregistre tes modifications avant de changer d’expression.")}</p>
       <div class="rp-expression-create"><input data-expression-name placeholder="${L("Expression name", "Nom de l’expression")}" maxlength="120"><button type="button" data-expression-create="${esc(root.id)}">${L("Create expression", "Créer une expression")}</button></div>
-      <div class="rp-expression-list">${expressionFamily(getProfiles(), root).map(p=>`<div class="rp-expression-row"><img src="${esc(p.idleImage || MYSTERY)}" alt=""><span>${esc(p.id === root.id ? L("Default", "Par défaut") : p.profileName)}</span><button type="button" data-expression-edit="${esc(p.id)}">${L("Edit", "Modifier")}</button></div>`).join("")}</div>`;
+      <div class="rp-expression-list">${expressionFamily(getProfiles(), root).map((p,index,family)=>`<div class="rp-expression-row"><img src="${esc(p.idleImage || MYSTERY)}" alt=""><span>${esc(p.id === root.id ? L("Default", "Par défaut") : p.profileName)}</span>
+      ${index ? [-1,1].map(delta => {
+        const label = delta < 0 ? L("Move up","Monter") : L("Move down","Descendre");
+        return `<button type="button" data-expression-move="${delta}" data-id="${esc(p.id)}" title="${label}" aria-label="${label}" ${index+delta<1 || index+delta>=family.length ? "disabled" : ""}>${delta<0?"↑":"↓"}</button>`;
+      }).join("") : ""}
+      <button type="button" data-expression-edit="${esc(p.id)}">${L("Edit", "Modifier")}</button></div>`).join("")}</div>`;
   };
   editor.addEventListener('maskyma:profile-editor-selected', render);
   section.addEventListener('click', async event => {
     const button = event.target.closest('button'); if (!button) return;
+    if (button.dataset.expressionMove) {
+      if (section.ariaBusy === "true") return;
+      const list = [...getProfiles()];
+      const item = list.find(p => p.id === button.dataset.id);
+      if (!item?.parentProfileId) return;
+      const siblings = list.filter(p => p.parentProfileId === item.parentProfileId);
+      const other = siblings[siblings.indexOf(item)+Number(button.dataset.expressionMove)];
+      if (!other) return;
+      const a=list.indexOf(item), b=list.indexOf(other);
+      [list[a],list[b]] = [other,item];
+      section.ariaBusy = "true";
+      try {
+        await saveProfiles(list);
+        const input = section.querySelector("[data-expression-name]");
+        const draft = input.value, scroll = section.scrollTop;
+        render();
+        const restored = section.querySelector("[data-expression-name]");
+        if (restored) restored.value = draft;
+        section.scrollTop = scroll;
+        renderExpressionShortcuts();
+      } catch(error) {
+        console.error(error);
+        ui.notifications.error(L("Could not reorder expressions.","Impossible de réordonner les expressions."));
+      } finally { section.ariaBusy = "false"; }
+      return;
+    }
     const edit = button.dataset.expressionEdit;
     if (edit) { showConfigPanel(edit); return; }
     if (button.dataset.expressionCreate) {
@@ -863,6 +909,7 @@ function localConfig() {
     haloIntensity: normalizeHaloIntensity(profile?.haloIntensity),
     haloSize: normalizeHaloSize(profile?.haloSize),
     haloEnabled: Boolean(game.settings.get(MODULE_ID, "glowEnabled")),
+    animations: sanitizeImportedAnimations(profileAnimations(profile)),
     glowPulseColor: profileAnimations(profile).glowPulseColor,
     temporary: Boolean(profile?.temporary),
     active: game.user.active
@@ -895,6 +942,7 @@ function normalizeUserConfig(config = {}) {
     haloIntensity: normalizeHaloIntensity(config.haloIntensity),
     haloSize: normalizeHaloSize(config.haloSize),
     haloEnabled: Boolean(config.haloEnabled),
+    animations: sanitizeImportedAnimations(config.animations ?? {glowEnabled:config.haloEnabled}),
     glowPulseColor: validHex(config.glowPulseColor) ? String(config.glowPulseColor).toLowerCase() : "#50beff",
     temporary: Boolean(config.temporary),
     active: config.active
@@ -925,12 +973,14 @@ async function preloadImage(url) {
 async function resolveImages(config, previous = {}) {
   const requestedIdle = config.idleImage || "";
   const requestedSpeaking = config.speakingImage || requestedIdle;
-  const idleResult = await preloadImage(requestedIdle);
+  const [idleResult,speakingResult] = await Promise.all([
+    preloadImage(requestedIdle),preloadImage(requestedSpeaking)
+  ]);
   let idle = idleResult.ok ? requestedIdle : (previous.idleImage || state.lastGoodImages.get(config.userId)?.idle || MYSTERY);
   const fallbackCheck = await preloadImage(idle);
   if (!fallbackCheck.ok) idle = MYSTERY;
 
-  const speakingResult = requestedSpeaking === requestedIdle ? idleResult : await preloadImage(requestedSpeaking);
+
   const speaking = speakingResult.ok ? requestedSpeaking : idle;
   return { idleImage: idle, speakingImage: speaking, speakingFallback: !speakingResult.ok };
 }
@@ -953,7 +1003,9 @@ async function prepareAndAnnounceConfig() {
   state.lastGoodImages.set(game.user.id, {idle: prepared.idleImage, speaking: prepared.speakingImage});
   state.users.set(game.user.id, { ...previous, ...prepared, isSpeaking: state.speaking || state.previewSpeaking });
   markSync("syncing");
-  game.socket.emit(SOCKET, { type: "config", config: raw });
+  // Older universal clients reject unknown fields inside config.
+  const {animations, ...config} = raw;
+  game.socket.emit(SOCKET, { type: "config", config, animations });
   renderHUDWithGMCrossfade(game.user.id, previous, prepared);
   updateActiveProfileUI();
 }
@@ -1017,7 +1069,7 @@ async function onSocket(message) {
     const request = {};
     state.pendingPortraits.set(claimedUserId, request);
     try {
-      const prepared = await prepareConfig({ ...message.config, userId: claimedUserId, name: claimedUser.name }, previous);
+      const prepared = await prepareConfig({ ...message.config, animations:message.animations, userId: claimedUserId, name: claimedUser.name }, previous);
       if (state.pendingPortraits.get(claimedUserId) !== request || !game.users.get(claimedUserId)?.active) return;
       const latest = state.users.get(claimedUserId) ?? previous;
       const next = { ...latest, ...prepared, name: claimedUser.name, isSpeaking: Boolean(latest.isSpeaking) };
@@ -1158,12 +1210,19 @@ async function activateTokenAvatar(token, { notify = true, notifySuccess = notif
   if (narratorLocked()) return false;
   if (tokenExcluded(token, game, MODULE_ID)) { if (notify) ui.notifications.warn(L("This actor is excluded from GM avatars.", "Cet acteur est exclu des avatars MJ.")); return false; }
   const document = token?.document ?? token;
-  const image = document?.texture?.src || document?.actor?.img || token?.actor?.img;
-  if (!image) { if (notify) ui.notifications.warn(L("This token has no usable image.", "Ce token ne possède pas d’image utilisable.")); return false; }
+  // A token can use a video or an unavailable sprite. Prefer its own art,
+  // then the synthetic actor's portrait and finally the world actor's portrait.
+  const candidates = new Set([document?.texture?.src, document?.actor?.img,
+    token?.actor?.img, sourceActor(token, game.actors)?.img].map(sanitizePortraitSource).filter(Boolean));
+  if (!candidates.size) { if (notify) ui.notifications.warn(L("This token has no usable image.", "Ce token ne possède pas d’image utilisable.")); return false; }
 
   // Preload before switching so the previous portrait remains visible until the token art is ready.
-  const prepared = await preloadImage(image);
-  if (!prepared.ok) { if (notify) ui.notifications.warn(L("This token image could not be loaded.", "L’image de ce token n’a pas pu être chargée.")); return false; }
+  let image;
+  for (const src of candidates) {
+    if ((await preloadImage(src)).ok) { image = src; break; }
+    if (request !== portraitActivationRevision) return false;
+  }
+  if (!image) { if (notify) ui.notifications.warn(L("This token image could not be loaded.", "L’image de ce token n’a pas pu être chargée.")); return false; }
 
   if (request !== portraitActivationRevision || narratorLocked() || tokenExcluded(token, game, MODULE_ID)) return false;
   const template = temporaryTemplate();
@@ -1241,19 +1300,33 @@ function gmDetached() { return Boolean(game.settings.get(MODULE_ID, "gmDetached"
 function getGMSize() { return clamp(game.settings.get(MODULE_ID, "gmPortraitSize") || game.settings.get(MODULE_ID, "portraitSize") || 190, 80, 400); }
 
 function renderHUDWithGMCrossfade(userId, previousConfig, nextConfig) {
-  if (isExpressionChange(previousConfig, nextConfig)) return renderExpressionCrossfade(userId, renderHUD, 450);
+  const refresh = () => {
+    // Rebuilding the whole rail restarts ongoing animations on unrelated cards.
+    const user = state.users.get(userId);
+    if (!user || hiddenPortraits.has(userId)) return;
+    if (!game.settings.get(MODULE_ID, isGMUser(userId) ? "showGMPortrait" : "showPlayerPortraits")) return;
+    const card = document.querySelector(`:is(#rp-hud,#rp-gm-detached) .rp-card[data-user-id="${CSS.escape(userId)}"]`);
+    if (!card || user.active === false || !(user.idleImage || user.speakingImage) ||
+        game.settings.get(MODULE_ID,"placementMode")) return renderHUD();
+    const template = document.createElement("template");
+    template.innerHTML = portraitHTML(user, {detached:!!card.closest("#rp-gm-detached")});
+    applyCardMotion(template.content);
+    card.replaceWith(template.content);
+    applySavedPositions();
+  };
+  if (isExpressionChange(previousConfig, nextConfig)) return renderExpressionCrossfade(userId, refresh, 450);
   clearExpressionCrossfades(userId);
   const changed = Boolean(isGMUser(userId) && previousConfig && (
     String(previousConfig.profileId || "") !== String(nextConfig?.profileId || "") ||
     String(previousConfig.idleImage || "") !== String(nextConfig?.idleImage || "") ||
     String(previousConfig.speakingImage || "") !== String(nextConfig?.speakingImage || "")
   ));
-  if (!changed) return renderHUD();
+  if (!changed) return refresh();
   const selector = `.rp-card[data-user-id="${CSS.escape(String(userId))}"]`;
   const oldCard = document.querySelector(selector);
   const oldRect = oldCard?.getBoundingClientRect?.();
   const ghost = oldCard?.cloneNode(true);
-  renderHUD();
+  refresh();
   const newCard = document.querySelector(selector);
   const duration = clamp(game.settings.get(MODULE_ID, "gmCrossfadeDuration") || 350, 100, 1500);
   if (newCard) {
@@ -1264,6 +1337,7 @@ function renderHUDWithGMCrossfade(userId, previousConfig, nextConfig) {
     window.setTimeout(() => newCard.classList.remove("rp-gm-crossfade-in"), duration + 80);
   }
   if (ghost && oldRect && oldRect.width > 0 && oldRect.height > 0) {
+    ghost.removeAttribute("data-user-id");
     ghost.classList.add("rp-gm-crossfade-ghost");
     ghost.style.position = "fixed";
     ghost.style.left = `${oldRect.left}px`;
@@ -1277,6 +1351,21 @@ function renderHUDWithGMCrossfade(userId, previousConfig, nextConfig) {
     ghost.querySelectorAll("button").forEach(button => button.remove());
     document.body.appendChild(ghost);
     window.setTimeout(() => ghost.remove(), duration + 100);
+  }
+}
+
+function applyCardMotion(container) {
+  for (const card of container.querySelectorAll(".rp-card[data-user-id]")) {
+    const user=state.users.get(card.dataset.userId);
+    card.dataset.profile=user?.profileId || "";
+    card.dataset.character=user?.characterId || "";
+    if (card.classList.contains("rp-player-card")) card.addEventListener("dblclick",openPlayerSheet);
+    if(user?.isSpeaking) {
+      card.classList.remove("rp-speaking");
+      void showSpeech(card,true,false);
+    }
+    const animations = user?.animations ?? {};
+    for (const [key,value] of Object.entries(motionVariables(animations))) card.style.setProperty(key, String(value));
   }
 }
 
@@ -1297,37 +1386,19 @@ function renderHUD() {
   hud.style.setProperty("--rp-portrait-overlap", `${Math.round(size * 0.14)}px`);
   hud.classList.toggle("rp-layout-vertical", layout === "vertical");
   hud.classList.toggle("rp-layout-horizontal", layout === "horizontal");
-  hud.classList.toggle("rp-no-zoom", !game.settings.get(MODULE_ID, "zoomEnabled"));
-  hud.classList.toggle("rp-no-bounce", !game.settings.get(MODULE_ID, "bounceEnabled"));
-  hud.classList.toggle("rp-no-glow", !game.settings.get(MODULE_ID, "glowEnabled"));
-  hud.classList.toggle("rp-no-transition", !game.settings.get(MODULE_ID, "transitionEnabled"));
-  for (const animation of ["shake","pop","tilt","slide","breathing","float","glowPulse"]) hud.classList.toggle(`rp-${animation.replace(/[A-Z]/g, m => `-${m.toLowerCase()}`)}`, Boolean(game.settings.get(MODULE_ID, `${animation}Enabled`)));
-  for (const animation of ["zoom","bounce","shake","pop","tilt","slide","breathing","float","glowPulse"]) {
-    hud.style.setProperty(`--rp-${animation}-intensity`, String(clamp(game.settings.get(MODULE_ID, `${animation}Intensity`) ?? 50, 0, 100) / 100));
-    hud.style.setProperty(`--rp-${animation}-speed`, String(clamp(game.settings.get(MODULE_ID, `${animation}Speed`) ?? 100, 10, 1000) / 100));
-  }
-  // Pre-compute animation amplitudes. CSS calc() cannot portably multiply a length/scale
-  // by another custom-property number in Foundry's Chromium runtime.
-  const ai = key => clamp(game.settings.get(MODULE_ID, `${key}Intensity`) ?? 50, 0, 100) / 100;
-  hud.style.setProperty("--rp-shake-x", `${(8 * ai("shake")).toFixed(2)}px`);
-  hud.style.setProperty("--rp-slide-x", `${(10 * ai("slide")).toFixed(2)}px`);
-  hud.style.setProperty("--rp-tilt-deg", `${(5 * ai("tilt")).toFixed(2)}deg`);
-  hud.style.setProperty("--rp-pop-min", String((1.08 - .18 * ai("pop")).toFixed(4)));
-  hud.style.setProperty("--rp-pop-max", String((1.08 + .12 * ai("pop")).toFixed(4)));
-  hud.style.setProperty("--rp-breathing-max", String((.96 + .045 * ai("breathing")).toFixed(4)));
-  hud.style.setProperty("--rp-float-y", `${(-12 * ai("float")).toFixed(2)}px`);
-  hud.style.setProperty("--rp-glow-pulse-low", String((.12 + .30 * ai("glowPulse")).toFixed(3)));
   const showGMPortrait = Boolean(game.settings.get(MODULE_ID, "showGMPortrait"));
   const showPlayerPortraits = Boolean(game.settings.get(MODULE_ID, "showPlayerPortraits"));
-  const users = [...state.users.values()].filter(u => u.active !== false && (u.idleImage || u.speakingImage) && (isGMUser(u.userId) ? showGMPortrait : showPlayerPortraits));
+  const users = [...state.users.values()].filter(u => !hiddenPortraits.has(u.userId) && u.active !== false && (u.idleImage || u.speakingImage) && (isGMUser(u.userId) ? showGMPortrait : showPlayerPortraits));
   const gmUser = getVisibleGM(users);
   const railUsers = gmDetached() && gmUser ? users.filter(u => u.userId !== gmUser.userId) : users;
   const orderedUsers = sortPortraitUsers(railUsers);
   list.innerHTML = orderedUsers.map(user => portraitHTML(user, { detached: false })).join("");
+  applyCardMotion(list);
   setupPortraitReordering(list);
   setupGMDetachButtons(list);
   bindTokenAutoButtons(list);
   renderDetachedGM(gmUser);
+  if (gmUser && gmDetached()) applyCardMotion(document.getElementById("rp-gm-detached"));
   applySavedPositions();
 }
 
@@ -1339,7 +1410,7 @@ function setupGMDetachButtons(root) {
 }
 
 async function detachGMFromRail() {
-  const users = [...state.users.values()].filter(u => u.active !== false && (u.idleImage || u.speakingImage));
+  const users = [...state.users.values()].filter(u => !hiddenPortraits.has(u.userId) && u.active !== false && (u.idleImage || u.speakingImage));
   const gmUser = getVisibleGM(users);
   if (!gmUser) return ui.notifications.warn(L("Maskyma: no GM portrait available.", "Maskyma : aucun portrait MJ disponible."));
   const size = getGMSize();
@@ -1351,7 +1422,7 @@ async function detachGMFromRail() {
 }
 
 async function attachGMToRail() {
-  const users = [...state.users.values()].filter(u => u.active !== false && (u.idleImage || u.speakingImage));
+  const users = [...state.users.values()].filter(u => !hiddenPortraits.has(u.userId) && u.active !== false && (u.idleImage || u.speakingImage));
   const gmUser = getVisibleGM(users);
   if (!gmUser) return ui.notifications.warn(L("Maskyma: no GM portrait available.", "Maskyma : aucun portrait MJ disponible."));
   // Reinsert the GM at the first/highest position of the local portrait rail.
@@ -1379,16 +1450,6 @@ function renderDetachedGM(gmUser) {
   floating.className = `rp-gm-detached${placementMode ? " rp-placement-mode" : ""}`;
   floating.style.setProperty("--rp-size", `${gmSize}px`);
   floating.style.setProperty("--rp-gm-size", `${gmSize}px`);
-  floating.classList.toggle("rp-no-zoom", !game.settings.get(MODULE_ID, "zoomEnabled"));
-  floating.classList.toggle("rp-no-bounce", !game.settings.get(MODULE_ID, "bounceEnabled"));
-  floating.classList.toggle("rp-no-glow", !game.settings.get(MODULE_ID, "glowEnabled"));
-  floating.classList.toggle("rp-no-transition", !game.settings.get(MODULE_ID, "transitionEnabled"));
-  for (const animation of ["shake","pop","tilt","slide","breathing","float","glowPulse"]) floating.classList.toggle(`rp-${animation.replace(/[A-Z]/g, m => `-${m.toLowerCase()}`)}`, Boolean(game.settings.get(MODULE_ID, `${animation}Enabled`)));
-  const sourceHud = document.getElementById("rp-hud");
-  for (const prop of ["--rp-shake-x","--rp-slide-x","--rp-tilt-deg","--rp-pop-min","--rp-pop-max","--rp-breathing-max","--rp-float-y","--rp-glow-pulse-low", ...["shake","pop","tilt","slide","breathing","float","glowPulse"].map(a => `--rp-${a}-speed`)]) {
-    const value = sourceHud?.style.getPropertyValue(prop);
-    if (value) floating.style.setProperty(prop, value);
-  }
   floating.innerHTML = CURRENT_LANGUAGE === "fr" ? `${placementMode ? '<button type="button" class="rp-drag-handle rp-gm-drag" title="Déplacer le portrait MJ"><i class="fas fa-grip"></i></button>' : ''}${portraitHTML(gmUser, { detached: true })}${placementMode ? '<button type="button" class="rp-gm-attach" data-rp-gm-attach title="Rattacher automatiquement le MJ au rail"><i class="fas fa-link"></i> Rattacher</button>' : ''}` : `${placementMode ? '<button type="button" class="rp-drag-handle rp-gm-drag" title="Move GM portrait"><i class="fas fa-grip"></i></button>' : ''}${portraitHTML(gmUser, { detached: true })}${placementMode ? '<button type="button" class="rp-gm-attach" data-rp-gm-attach title="Automatically reattach the GM to the portrait rail"><i class="fas fa-link"></i> Reattach</button>' : ''}`;
   bindTokenAutoButtons(floating);
   const attach = floating.querySelector("[data-rp-gm-attach]");
@@ -1483,19 +1544,54 @@ function setupPortraitReordering(list) {
 }
 
 
-function restartAnimatedPortraitImage(card, selector, url) {
-  if (!card || !url || !isAnimatedImageCandidate(url)) return;
-  const img = card.querySelector(selector);
-  if (!img) return;
-  const replacement = img.cloneNode(false);
-  replacement.removeAttribute("src");
-  img.replaceWith(replacement);
-  requestAnimationFrame(() => { replacement.src = url; });
+function replayAppearance() {
+  document.dispatchEvent(new Event("maskyma:replay"));
+}
+
+function openPlayerSheet(event) {
+  if (event.target.closest("button") || game.settings.get(MODULE_ID,"placementMode")) return;
+  const id=event.currentTarget.dataset.userId;
+  const portrait=state.users.get(id);
+  if (!portrait || portrait.temporary) return;
+  const actor=linkedActor(game,globalThis.canvas,id,portrait.characterId);
+  if (!actor) return;
+  event.stopPropagation();
+  actor.sheet?.render(true);
 }
 
 // Editor-only animation sandbox. No profile writes, sockets, OBS or Stream Deck calls.
 // Local editor preview: isolated from HUD, saved profiles and all bridge traffic.
+// Visibility belongs to the viewer, not to the user whose portrait is hidden.
+const hiddenPortraits = new Set();
+const visibilityKey = () => MODULE_ID+".hidden."+game.world.id+"."+game.user.id;
+function loadPortraitVisibility() {
+  hiddenPortraits.clear();
+  try {
+    const ids = JSON.parse(localStorage.getItem(visibilityKey()) || "[]");
+    if (Array.isArray(ids)) for (const id of ids) hiddenPortraits.add(id);
+  } catch { /* Storage may be disabled. Keep session choices available. */ }
+}
+function refreshPortraitVisibility(user, connected) {
+  const box = document.querySelector("#rp-config .rp-portrait-users");
+  if (!box) return;
+  const online = [...game.users.values()].filter(u => u.id === user?.id ? connected : u.active);
+  box.innerHTML = online.map(u => `<label class="rp-checkbox">
+    <input type="checkbox" data-visible-user="${esc(u.id)}" ${hiddenPortraits.has(u.id) ? "" : "checked"}>
+    <span>${esc(u.name)}${u.isGM ? L(" (GM)", " (MJ)") : ""}</span></label>`).join("");
+}
 function installPortraitAnimationPreview(panel) {
+  const visibility = panel.querySelector(".rp-portrait-users");
+  refreshPortraitVisibility();
+  visibility?.addEventListener("change", event => {
+    const id = event.target.dataset.visibleUser;
+    if (!id) return;
+    if (event.target.checked) hiddenPortraits.delete(id);
+    else hiddenPortraits.add(id);
+    try { localStorage.setItem(visibilityKey(),JSON.stringify([...hiddenPortraits])); }
+    catch { ui.notifications.warn(L("Visibility saved for this session only.", "Visibilité conservée pour cette session seulement.")); }
+    renderHUD();
+    previewAppearance(panel);
+  });
   installExpressionEditor(panel);
   bindMotionTabs(panel);
   const editor = panel.querySelector(".rp-profile-editor");
@@ -1632,11 +1728,10 @@ function portraitHTML(...args) { return (CURRENT_LANGUAGE === "fr" ? portraitHTM
 function updatePortrait(userId) {
   const user = state.users.get(userId);
   const card = document.querySelector(`.rp-card[data-user-id="${CSS.escape(userId)}"]`);
-  if (!user || !card) return renderHUD();
-  const wasSpeaking = card.classList.contains("rp-speaking");
-  const isSpeaking = Boolean(user.isSpeaking);
-  if (isSpeaking && !wasSpeaking) restartAnimatedPortraitImage(card, ".rp-image-speaking", user.speakingImage || user.idleImage);
-  card.classList.toggle("rp-speaking", isSpeaking);
+  if (!user || !card) return; // Hidden users must not restart other portraits when speaking.
+  const restart = game.settings.get(MODULE_ID,"restartSpeech") &&
+    isAnimatedImageCandidate(user.speakingImage || user.idleImage);
+  void showSpeech(card,Boolean(user.isSpeaking),restart);
 }
 
 // Localized renderer: behavior remains shared; only presentation markup is duplicated.
@@ -1657,6 +1752,7 @@ function createControlsEN() {
   controls.innerHTML = `
     <button type="button" data-action="profiles" data-rp-tooltip="Quickly choose one of my profiles"><i class="fas fa-masks-theater"></i></button>
     <button type="button" data-action="config" data-rp-tooltip="Configure my portraits and HUD"><i class="fas fa-user-gear"></i></button>
+    <button type="button" data-action="replay" data-rp-tooltip="${L("Replay appearance","Rejouer l’apparition")}"><i class="fas fa-wand-magic-sparkles"></i></button>
     <button type="button" data-action="toggle" data-rp-tooltip="Toggle microphone detection"><i class="fas fa-microphone-slash"></i></button>
     <button type="button" data-action="placement" class="${placementMode ? "active rp-placement-active" : ""}" data-rp-tooltip="${placementMode ? "Lock HUD position" : "Enable HUD placement mode"}"><i class="fas ${placementMode ? "fa-lock-open" : "fa-lock"}"></i></button>
     ${placementMode ? '<button type="button" class="rp-drag-handle rp-controls-drag" data-rp-tooltip="Move Maskyma bar"><i class="fas fa-grip-vertical"></i></button>' : ''}
@@ -1667,6 +1763,7 @@ function createControlsEN() {
     const action = button?.dataset.action;
     if (!action || button.disabled) return;
     if (action === "placement") await togglePlacementMode();
+    else if (action === "replay") replayAppearance();
     else if (action === "toggle") await toggleMicrophone();
     else if (action === "config") showConfigPanel();
     else if (action === "profiles") toggleProfilesMenu();
@@ -1693,6 +1790,7 @@ function createControlsFR() {
   controls.innerHTML = `
     <button type="button" data-action="profiles" data-rp-tooltip="Choisir rapidement un de mes profils"><i class="fas fa-masks-theater"></i></button>
     <button type="button" data-action="config" data-rp-tooltip="Configurer mes portraits et mon HUD"><i class="fas fa-user-gear"></i></button>
+    <button type="button" data-action="replay" data-rp-tooltip="${L("Replay appearance","Rejouer l’apparition")}"><i class="fas fa-wand-magic-sparkles"></i></button>
     <button type="button" data-action="toggle" data-rp-tooltip="Activer ou couper la détection du microphone"><i class="fas fa-microphone-slash"></i></button>
     <button type="button" data-action="placement" class="${placementMode ? "active rp-placement-active" : ""}" data-rp-tooltip="${placementMode ? "Verrouiller la position du HUD" : "Activer le mode placement du HUD"}"><i class="fas ${placementMode ? "fa-lock-open" : "fa-lock"}"></i></button>
     ${placementMode ? '<button type="button" class="rp-drag-handle rp-controls-drag" data-rp-tooltip="Déplacer la barre Maskyma"><i class="fas fa-grip-vertical"></i></button>' : ''}
@@ -1703,6 +1801,7 @@ function createControlsFR() {
     const action = button?.dataset.action;
     if (!action || button.disabled) return;
     if (action === "placement") await togglePlacementMode();
+    else if (action === "replay") replayAppearance();
     else if (action === "toggle") await toggleMicrophone();
     else if (action === "config") showConfigPanel();
     else if (action === "profiles") toggleProfilesMenu();
@@ -1724,6 +1823,7 @@ function positionExpressionShortcuts() {
 }
 function renderExpressionShortcuts() {
   const context = getExpressionContext();
+  refreshPlayerDeck(document.getElementById("rp-config"), context);
   prioritizeExpressions(context.expressions);
   renderExpressionBar({context,state:expressionBarState,
     visible:Boolean(game.settings.get(MODULE_ID,"expressionBarVisible")),
@@ -1952,12 +2052,14 @@ function bindLibraryDrag(menu) {
     const target = event.target.closest(".rp-library-grid [data-profile-card]");
     if (!draggedId || !target || target.dataset.profileCard === draggedId) return;
     event.preventDefault();
-    const ordered = [...getProfiles()].sort(profileSort);
+    const ordered = getProfiles().filter(p => !p.parentProfileId).sort(profileSort);
     const from = ordered.findIndex(p => p.id === draggedId);
     const to = ordered.findIndex(p => p.id === target.dataset.profileCard);
     const [moved] = ordered.splice(from, 1);
     ordered.splice(to, 0, moved);
-    await saveProfiles(ordered.map((profile, order) => ({...profile, order})));
+    // Keep the relative order of each character’s expression slots.
+    await saveProfiles([...ordered.map((profile, order) => ({...profile, order})),
+      ...getProfiles().filter(p => p.parentProfileId)]);
     showProfilesMenu();
   });
 }
@@ -1999,8 +2101,8 @@ function sanitizeImportedAnimations(value) {
   const clean = {};
   for (const key of PROFILE_ANIMATION_KEYS) {
     clean[`${key}Enabled`] = Boolean(source[`${key}Enabled`]);
-    clean[`${key}Intensity`] = clamp(source[`${key}Intensity`] ?? 50, 0, 100);
-    clean[`${key}Speed`] = clamp(source[`${key}Speed`] ?? 100, 10, 1000);
+    clean[`${key}Intensity`] = clamp(source[`${key}Intensity`] ?? 50, 0, 150);
+    clean[`${key}Speed`] = clamp(source[`${key}Speed`] ?? 100, 5, 1500);
   }
   clean.glowPulseColor = validHex(source.glowPulseColor) ? String(source.glowPulseColor).toLowerCase() : "#50beff";
   clean.glowEnabled = Boolean(source.glowEnabled);
@@ -2446,15 +2548,43 @@ function alphaExtent(mask) {
   return extent;
 }
 
+// Keep the card square for the halo, name and background layers. Position
+// the artwork around its visible bottom centre, also the pivot for speech.
+function fitPlayerImage(img, data) {
+  const card = img.parentElement;
+  if (!card?.classList.contains("rp-player-card") || !data.width || !data.height) return;
+  const [left, top, right, bottom] = data.extent ?? [0,0,1,1];
+  const idle = img.classList.contains("rp-image-idle");
+  const height = 1 / ((bottom-top) * (idle ? .96 : 1));
+  const width = height * data.width / data.height;
+  const center = (left+right)/2;
+  // Avoid enormous compositor surfaces for pathological files (e.g. one opaque pixel).
+  if (Math.max(width,height) > 16) return;
+  const ratio = width * (right-left);
+  img.style.setProperty("--rp-art-width", width*100+"%");
+  img.style.setProperty("--rp-art-height", height*100+"%");
+  img.style.setProperty("--rp-art-left", (0.5-center*width)*100+"%");
+  img.style.setProperty("--rp-art-top", (1-bottom*height)*100+"%");
+  img.style.setProperty("--rp-art-pivot", center*100+"% "+bottom*100+"%");
+  img.dataset.visibleRatio = String(ratio);
+  // Reserve the wider pose once so the neighbours stay put during speech.
+  const key = idle ? "--rp-idle-ratio" : "--rp-talk-ratio";
+  card.style.setProperty(key, String(ratio*(idle ? .96 : 1)));
+}
+
 function watchPortrait(img,element) {
   if (imageExtents.has(img)) return;
   // Rebuilding the HUD on lock must not reset positions while images decode.
   const key = img.currentSrc || img.src;
   const cached = recentExtents.get(key);
   imageExtents.set(img,cached || null);
-  if (cached) return;
+  if (cached) { fitPlayerImage(img,cached); return; }
   const prepare = () => {
     if (!img.isConnected) return;
+    // Cross-origin hosts may allow display but deny alpha reads.
+    const fallback = {width:img.naturalWidth,height:img.naturalHeight,extent:null};
+    imageExtents.set(img,fallback);
+    fitPlayerImage(img,fallback);
     let synchronous = true;
     preparePortraitMask(img,mask=>{
       if (!img.isConnected) return;
@@ -2462,6 +2592,7 @@ function watchPortrait(img,element) {
         extent:alphaExtent(mask), width:img.naturalWidth, height:img.naturalHeight
       };
       imageExtents.set(img,data);
+      fitPlayerImage(img,data);
       recentExtents.set(key,data);
       if (recentExtents.size>64) recentExtents.delete(recentExtents.keys().next().value);
       // Restore saved negative coordinates once the image is readable.
@@ -2485,12 +2616,23 @@ function portraitBox(element) {
   for (const img of element.querySelectorAll(".rp-card:not(.rp-gm-crossfade-ghost,.rp-expression-fade-snapshot) > img.rp-image")) {
     watchPortrait(img,element);
     const data=imageExtents.get(img);
+    if (img.dataset.visibleRatio && img.clientWidth) {
+      const card = img.parentElement;
+      const zoom = img.classList.contains("rp-image-idle") ? .96 : (Number(card.style.getPropertyValue("--rp-zoom")) || 1);
+      const half = card.clientHeight * Number(img.dataset.visibleRatio) * zoom / 2;
+      const center = card.offsetLeft + card.clientWidth/2;
+      x=Math.min(x, Math.floor(center-half));
+      right=Math.max(right, Math.ceil(center+half));
+      y=Math.min(y, Math.floor(card.offsetTop + card.clientHeight*(1-Math.max(1,zoom))));
+      bottom=Math.max(bottom,card.offsetTop+card.clientHeight);
+      continue;
+    }
     if (!data?.extent || !img.clientWidth) { pending=true; continue; }
     const {extent,width,height}=data;
     const card=img.parentElement;
     // .rp-image uses object-fit:contain and object-position:center bottom.
     const scale=Math.min(img.clientWidth/width,img.clientHeight/height);
-    const zoom=img.classList.contains("rp-image-idle") ? .96 : element.classList.contains("rp-no-zoom") ? 1 : 1.08;
+    const zoom=img.classList.contains("rp-image-idle") ? .96 : (Number(card.style.getPropertyValue("--rp-zoom")) || 1);
     const w=width*scale*zoom, h=height*scale*zoom;
     const ox=card.offsetLeft+img.offsetLeft+(img.clientWidth-w)/2;
     const oy=card.offsetTop+img.offsetTop+img.clientHeight-h;
@@ -2634,16 +2776,16 @@ function renderHaloColorFavorites() {
 function animationControlHTML(key, label, legacy = false) {
   const enabledKey = legacy ? (key === "bounce" ? "bounceEnabled" : "zoomEnabled") : `${key}Enabled`;
   const enabled = Boolean(game.settings.get(MODULE_ID, enabledKey));
-  // Preserve the stored 0..100 amplitude: historical 50 now displays as 100%.
-  const intensity = clamp(game.settings.get(MODULE_ID, `${key}Intensity`) ?? 50, 0, 100);
-  const speed = clamp(game.settings.get(MODULE_ID, `${key}Speed`) ?? 100, 10, 1000);
+  // Preserve the stored amplitude: historical 50 now displays as 100%.
+  const intensity = clamp(game.settings.get(MODULE_ID, `${key}Intensity`) ?? 50, 0, 150);
+  const speed = clamp(game.settings.get(MODULE_ID, `${key}Speed`) ?? 100, 5, 1500);
   const fr = CURRENT_LANGUAGE === "fr";
   const speedText = (speed / 100).toLocaleString(fr ? "fr-FR" : "en-US", {maximumFractionDigits:2});
   return `<div class="rp-animation-control rp-animation-control-dual">
     <label class="rp-checkbox"><input name="${enabledKey}" type="checkbox" ${enabled ? "checked" : ""}> ${label}</label>
     <div class="rp-animation-dual-settings">
-      <label class="rp-animation-intensity"><span>${fr ? "Intensité" : "Intensity"}</span><input name="${key}Intensity" type="range" min="0" max="100" step="1" value="${intensity}"><output class="rp-animation-intensity-value" data-intensity-for="${key}Intensity">${intensity * 2}%</output></label>
-      <label class="rp-animation-intensity"><span>${fr ? "Vitesse" : "Speed"}</span><input name="${key}Speed" type="range" min="10" max="1000" step="10" value="${speed}"><output class="rp-animation-intensity-value" data-speed-for="${key}Speed">×${speedText}</output></label>
+      <label class="rp-animation-intensity"><span>${fr ? "Intensité" : "Intensity"}</span><input name="${key}Intensity" type="range" min="0" max="150" step="0.5" value="${intensity}"><output class="rp-animation-intensity-value" data-intensity-for="${key}Intensity">${intensity * 2}%</output></label>
+      <label class="rp-animation-intensity"><span>${fr ? "Vitesse" : "Speed"}</span><input name="${key}Speed" type="range" min="5" max="1500" step="1" value="${speed}"><output class="rp-animation-intensity-value" data-speed-for="${key}Speed">×${speedText}</output></label>
     </div>
     <button type="button" class="rp-preview-animation-button" data-preview-animation="${key}" aria-pressed="false" title="${fr ? "Aperçu" : "Preview"} ${label}"><i class="fas fa-eye"></i></button>
   </div>`;
@@ -2815,7 +2957,9 @@ function tokenSelectionHTML() {
     <p>${L("Select one owned token. Its actor’s name matches a unique profile automatically. Link a profile here to override that match for the bar and Stream Deck.","Sélectionnez un token que vous contrôlez. Si son acteur porte le nom d’un seul profil, ses expressions apparaissent automatiquement. Vous pouvez aussi choisir le profil à utiliser pour la barre et le Stream Deck.")}</p>
     <label>${L("Profile","Profil")}<select data-token-profile><option value="">${L("Automatic","Automatique")}</option>${tokenProfileOptions()}</select></label>
     <button type="button" data-token-associate>${L("Link to selected actor","Associer à l’acteur sélectionné")}</button>
-    <p data-token-status aria-live="polite"></p></section>`;
+    <p data-token-status aria-live="polite"></p>
+    <p data-player-deck aria-live="polite"></p>
+    <button type="button" data-deck-resync>${L("Resync Stream Deck","Resynchroniser le Stream Deck")}</button></section>`;
   return `<section class="rp-section rp-compact-card"><h3>${L("Token portraits (GM)", "Portraits des tokens (MJ)")}</h3>
     <label class="rp-checkbox"><input type="checkbox" data-token-auto ${game.settings.get(MODULE_ID, "autoTokenPortrait") ? "checked" : ""}> ${L("Activate portrait when selecting a token", "Activer le portrait en sélectionnant un token")}</label>
     <p>${L("One selected token activates its linked profile, or its token artwork. Deselecting returns to Narrator; multiple selection does not switch it.", "Un token sélectionné active son profil associé ou son illustration. Désélectionner revient au narrateur ; une sélection multiple ne le change pas.")}</p>
@@ -2840,7 +2984,37 @@ function refreshTokenProfiles(panel) {
   if (select.selectedIndex < 0) select.selectedIndex = 0;
 }
 
+function refreshPlayerDeck(panel, context) {
+  const info = panel?.querySelector("[data-player-deck]");
+  if (!info || game.user.isGM) return;
+  const selected = canvas.tokens?.controlled ?? [];
+  const token = selected.length === 1 ? selected[0] : null;
+  const actor = token && tokenSelection?.actorFor(token);
+  const linked = actor?.isOwner && token.isOwner !== false ? tokenSelection.profileFor(token) : null;
+  const select = panel.querySelector("[data-token-profile]");
+  const key = JSON.stringify([actor?.id,linked?.id]);
+  if (select.dataset.link !== key) {
+    select.dataset.link = key;
+    select.value = linked?.id || "";
+    panel.querySelector("[data-token-status]").textContent = "";
+  }
+  const root = context.expressions[0];
+  const feedback = globalThis.MaskymaStream?.deckFeedback?.(context);
+  info.textContent = [root?.profileName || root?.displayName || L("No profile","Aucun profil"),
+    context.expressions.length + L(" keys (including default)"," touches (portrait par défaut inclus)"),
+    feedback && "Stream Deck · " + feedback].filter(Boolean).join(" · ");
+}
+
 function bindTokenSelectionUI(panel) {
+  if (!game.user.isGM) {
+    const update = () => refreshPlayerDeck(panel,getExpressionContext());
+    panel.addEventListener("maskyma-deck-status",update);
+    panel.querySelector("[data-deck-resync]")?.addEventListener("click", async () => {
+      await globalThis.MaskymaStream?.resyncDeck?.();
+      update();
+    });
+    update();
+  }
   const status = panel.querySelector('[data-token-status]');
   panel.querySelector('[data-token-auto]')?.addEventListener('change', async event => {
     await game.settings.set(MODULE_ID, "autoTokenPortrait", event.target.checked);
@@ -2852,29 +3026,20 @@ function bindTokenSelectionUI(panel) {
     if (!actor) { status.textContent = L("This token has no world actor to store the association.", "Ce token n’a pas d’acteur dans le monde pour conserver l’association."); return; }
     try {
       const ok = await tokenSelection.associate(token, panel.querySelector('[data-token-profile]').value);
-      status.textContent = ok ? L("Association saved: ", "Association enregistrée : ") + actor.name : L("Profile unavailable.", "Profil indisponible.");
+      status.textContent = ok ? L("Association saved: ", "Association enregistrée : ") + actor.name : L("Could not confirm the link. Check actor permissions.", "Association non confirmée. Vérifie les droits sur l’acteur.");
     } catch (error) { console.error(error); status.textContent = L("Could not save the association.", "Impossible d’enregistrer l’association."); }
   });
 }
 
 async function pickProfileImage(input, isCurrent) {
-  // Use the host's configured picker so The Forge controls storage and permissions.
-  const Picker = globalThis.CONFIG?.ux?.FilePicker ?? globalThis.foundry?.applications?.apps?.FilePicker ?? globalThis.FilePicker;
   try {
-    const picker = new Picker({
-      type: "image", current: input.value.trim(),
-      callback: path => {
-        if (!input.isConnected || !isCurrent() || !path) return;
-        const source = sanitizePortraitSource(path);
-        if (!source) return;
-        input.value = source;
-        for (const type of ["input", "change"]) input.dispatchEvent(new Event(type, {bubbles:true}));
-      }
+    await showImagePicker(input.value.trim(), path => {
+      if (!input.isConnected || !isCurrent() || !path) return;
+      const source = sanitizePortraitSource(path);
+      if (!source) return;
+      input.value = source;
+      for (const type of ["input", "change"]) input.dispatchEvent(new Event(type, {bubbles:true}));
     });
-    await picker.render(true);
-    picker.bringToFront?.();
-    // Foundry recalculates the inline z-index on focus. Scope the override to this picker.
-    picker.element?.classList.add("rp-profile-image-picker");
   } catch {
     ui.notifications.warn(L("Cannot open the image browser. Check your file permissions.", "Impossible d’ouvrir le sélecteur d’images. Vérifie tes droits d’accès aux fichiers."));
   }
@@ -3043,10 +3208,11 @@ function showConfigPanelEN(initialProfileId = "", profileScrollTop = null, edito
       <section class="rp-config-tab-panel" data-config-tab-panel="hud" role="tabpanel">
         <div class="rp-tab-scroll rp-card-grid"><div class="rp-hud-stack">
           <section class="rp-section rp-compact-card rp-hud-settings"><h3>HUD portraits</h3>
-            <div class="rp-form-grid rp-form-grid-3"><label>Player size (px)<input name="portraitSize" type="number" min="80" max="400" step="10" value="${game.settings.get(MODULE_ID, "portraitSize")}"></label><label>GM size (px)<input name="gmPortraitSize" type="number" min="80" max="400" step="10" value="${game.settings.get(MODULE_ID, "gmPortraitSize")}"></label><label>Spacing (px)<input name="portraitGap" type="number" min="0" max="80" step="1" value="${game.settings.get(MODULE_ID, "portraitGap")}"></label></div>
+            <div class="rp-form-grid rp-form-grid-3"><label title="Shared visible height of player portraits before animations">Player size (px)<input name="portraitSize" type="number" min="80" max="400" step="10" value="${game.settings.get(MODULE_ID, "portraitSize")}"></label><label>GM size (px)<input name="gmPortraitSize" type="number" min="80" max="400" step="10" value="${game.settings.get(MODULE_ID, "gmPortraitSize")}"></label><label>Spacing (px)<input name="portraitGap" type="number" min="0" max="80" step="1" value="${game.settings.get(MODULE_ID, "portraitGap")}"></label></div>
             <label>Orientation<select name="layout"><option value="horizontal" ${game.settings.get(MODULE_ID, "layout") === "horizontal" ? "selected" : ""}>Horizontal</option><option value="vertical" ${game.settings.get(MODULE_ID, "layout") === "vertical" ? "selected" : ""}>Vertical</option></select></label>
             <label>GM/NPC switch fade (ms)<input name="gmCrossfadeDuration" type="number" min="100" max="1500" step="50" value="${game.settings.get(MODULE_ID, "gmCrossfadeDuration")}"></label>
             <div class="rp-form-grid rp-form-grid-2"><label class="rp-checkbox"><input name="showPlayerPortraits" type="checkbox" ${game.settings.get(MODULE_ID, "showPlayerPortraits") ? "checked" : ""}> Show player portraits</label><label class="rp-checkbox"><input name="showGMPortrait" type="checkbox" ${game.settings.get(MODULE_ID, "showGMPortrait") ? "checked" : ""}> Show GM portrait</label><label class="rp-checkbox"><input name="showPlayerNames" type="checkbox" ${game.settings.get(MODULE_ID, "showPlayerNames") ? "checked" : ""}> Show player names</label><label class="rp-checkbox"><input name="showGMName" type="checkbox" ${game.settings.get(MODULE_ID, "showGMName") ? "checked" : ""}> Show GM name</label></div>
+            <details open class="rp-portrait-visibility"><summary>Connected users · visible on my HUD</summary><div class="rp-portrait-users"></div></details>
           </section>
           <section class="rp-section rp-compact-card"><h3>Control Bar</h3>
             <div class="rp-form-grid rp-form-grid-3"><label>Orientation<select name="controlsLayout"><option value="horizontal" ${game.settings.get(MODULE_ID, "controlsLayout") === "horizontal" ? "selected" : ""}>Horizontal</option><option value="vertical" ${game.settings.get(MODULE_ID, "controlsLayout") === "vertical" ? "selected" : ""}>Vertical</option></select></label><label>Size<input name="controlsSize" type="number" min="28" max="72" step="2" value="${game.settings.get(MODULE_ID, "controlsSize")}"></label><label>Spacing<input name="controlsGap" type="number" min="0" max="30" step="1" value="${game.settings.get(MODULE_ID, "controlsGap")}"></label></div>
@@ -3070,6 +3236,7 @@ function showConfigPanelEN(initialProfileId = "", profileScrollTop = null, edito
             <div class="rp-config-actions"><button data-action="saveSensitivity">Save</button><button data-action="toggleMicro"><i class="fas fa-microphone"></i> ${state.stream ? "Disable" : "Enable"}</button></div>
           </section>
           <section class="rp-section rp-compact-card"><h3>Preloading</h3>
+            <label class="rp-checkbox"><input name="restartSpeech" type="checkbox" ${game.settings.get(MODULE_ID,"restartSpeech") ? "checked" : ""}> ${L("Restart GIF/WebP when speech begins","Relancer les GIF/WebP au début de la parole")}</label>
             <label class="rp-checkbox"><input name="preloadPortraits" type="checkbox" ${game.settings.get(MODULE_ID, "preloadPortraits") ? "checked" : ""}> Preload portraits and expressions <small class="rp-field-hint">Loads and decodes images before their first activation.</small></label><div class="rp-preload-progress" data-rp-preload-progress></div>
             <div class="rp-config-actions"><button data-action="saveAppearance"><i class="fas fa-floppy-disk"></i> Save</button></div>
           </section>
@@ -3177,6 +3344,7 @@ function showConfigPanelEN(initialProfileId = "", profileScrollTop = null, edito
   fields.haloIntensity.addEventListener("input", () => { panel.querySelector("#rp-profile-halo-intensity-value").textContent = fields.haloIntensity.value; });
   fields.haloSize.addEventListener("input", () => { panel.querySelector("#rp-profile-halo-size-value").textContent = fields.haloSize.value; });
   bindTokenSelectionUI(panel);
+  watchImageSize(panel,L);
   bindAvatarExclusions(panel);
   for (const input of panel.querySelectorAll('[name="portraitSize"],[name="gmPortraitSize"],[name="portraitGap"],[name="layout"],[name="showGMPortrait"],[name="showPlayerPortraits"],[name="showGMName"],[name="showPlayerNames"],[name="controlsLayout"],[name="controlsSize"],[name="controlsGap"],[name="shortcutBarVisible"],[name="shortcutBarLayout"],[name="shortcutBarSize"],[name="shortcutBarGap"]')) input.addEventListener("input", () => previewAppearance(panel));
 
@@ -3315,7 +3483,7 @@ function showConfigPanelEN(initialProfileId = "", profileScrollTop = null, edito
           glowPulseColor: validHex(panel.querySelector('[name="glowPulseColor"]')?.value) ? panel.querySelector('[name="glowPulseColor"]').value.toLowerCase() : "#50beff",
           zoomEnabled: panel.querySelector('[name="zoomEnabled"]')?.checked ?? false, bounceEnabled: panel.querySelector('[name="bounceEnabled"]')?.checked ?? false, glowEnabled: panel.querySelector('[name="glowEnabled"]')?.checked ?? false, transitionEnabled: panel.querySelector('[name="transitionEnabled"]')?.checked ?? false,
           shakeEnabled: panel.querySelector('[name="shakeEnabled"]')?.checked ?? false, popEnabled: panel.querySelector('[name="popEnabled"]')?.checked ?? false, tiltEnabled: panel.querySelector('[name="tiltEnabled"]')?.checked ?? false, slideEnabled: panel.querySelector('[name="slideEnabled"]')?.checked ?? false, breathingEnabled: panel.querySelector('[name="breathingEnabled"]')?.checked ?? false, floatEnabled: panel.querySelector('[name="floatEnabled"]')?.checked ?? false, glowPulseEnabled: panel.querySelector('[name="glowPulseEnabled"]')?.checked ?? false,
-          ...Object.fromEntries(PROFILE_ANIMATION_KEYS.flatMap(a => [[`${a}Intensity`, clamp(panel.querySelector(`[name="${a}Intensity"]`)?.value ?? 50, 0, 100)], [`${a}Speed`, clamp(panel.querySelector(`[name="${a}Speed"]`)?.value ?? 100, 10, 1000)]]))
+          ...Object.fromEntries(PROFILE_ANIMATION_KEYS.flatMap(a => [[`${a}Intensity`, clamp(panel.querySelector(`[name="${a}Intensity"]`)?.value ?? 50, 0, 150)], [`${a}Speed`, clamp(panel.querySelector(`[name="${a}Speed"]`)?.value ?? 100, 5, 1500)]]))
         }
       };
       const framing = list[existingIndex]?.libraryFraming;
@@ -3471,10 +3639,11 @@ function showConfigPanelFR(initialProfileId = "", profileScrollTop = null, edito
       <section class="rp-config-tab-panel" data-config-tab-panel="hud" role="tabpanel">
         <div class="rp-tab-scroll rp-card-grid"><div class="rp-hud-stack">
           <section class="rp-section rp-compact-card rp-hud-settings"><h3>Portraits du HUD</h3>
-            <div class="rp-form-grid rp-form-grid-3"><label>Taille joueurs (px)<input name="portraitSize" type="number" min="80" max="400" step="10" value="${game.settings.get(MODULE_ID, "portraitSize")}"></label><label>Taille MJ (px)<input name="gmPortraitSize" type="number" min="80" max="400" step="10" value="${game.settings.get(MODULE_ID, "gmPortraitSize")}"></label><label>Espacement (px)<input name="portraitGap" type="number" min="0" max="80" step="1" value="${game.settings.get(MODULE_ID, "portraitGap")}"></label></div>
+            <div class="rp-form-grid rp-form-grid-3"><label title="Hauteur visible commune des portraits joueurs, hors animations">Taille joueurs (px)<input name="portraitSize" type="number" min="80" max="400" step="10" value="${game.settings.get(MODULE_ID, "portraitSize")}"></label><label>Taille MJ (px)<input name="gmPortraitSize" type="number" min="80" max="400" step="10" value="${game.settings.get(MODULE_ID, "gmPortraitSize")}"></label><label>Espacement (px)<input name="portraitGap" type="number" min="0" max="80" step="1" value="${game.settings.get(MODULE_ID, "portraitGap")}"></label></div>
             <label>Orientation<select name="layout"><option value="horizontal" ${game.settings.get(MODULE_ID, "layout") === "horizontal" ? "selected" : ""}>Horizontale</option><option value="vertical" ${game.settings.get(MODULE_ID, "layout") === "vertical" ? "selected" : ""}>Verticale</option></select></label>
             <label>Fondu changement MJ/PNJ (ms)<input name="gmCrossfadeDuration" type="number" min="100" max="1500" step="50" value="${game.settings.get(MODULE_ID, "gmCrossfadeDuration")}"></label>
             <div class="rp-form-grid rp-form-grid-2"><label class="rp-checkbox"><input name="showPlayerPortraits" type="checkbox" ${game.settings.get(MODULE_ID, "showPlayerPortraits") ? "checked" : ""}> Afficher les portraits joueurs</label><label class="rp-checkbox"><input name="showGMPortrait" type="checkbox" ${game.settings.get(MODULE_ID, "showGMPortrait") ? "checked" : ""}> Afficher le portrait MJ</label><label class="rp-checkbox"><input name="showPlayerNames" type="checkbox" ${game.settings.get(MODULE_ID, "showPlayerNames") ? "checked" : ""}> Afficher les noms des joueurs</label><label class="rp-checkbox"><input name="showGMName" type="checkbox" ${game.settings.get(MODULE_ID, "showGMName") ? "checked" : ""}> Afficher le nom du MJ</label></div>
+            <details open class="rp-portrait-visibility"><summary>Utilisateurs connectés · visibles sur mon HUD</summary><div class="rp-portrait-users"></div></details>
           </section>
           <section class="rp-section rp-compact-card"><h3>Barre de commandes</h3>
             <div class="rp-form-grid rp-form-grid-3"><label>Orientation<select name="controlsLayout"><option value="horizontal" ${game.settings.get(MODULE_ID, "controlsLayout") === "horizontal" ? "selected" : ""}>Horizontale</option><option value="vertical" ${game.settings.get(MODULE_ID, "controlsLayout") === "vertical" ? "selected" : ""}>Verticale</option></select></label><label>Taille<input name="controlsSize" type="number" min="28" max="72" step="2" value="${game.settings.get(MODULE_ID, "controlsSize")}"></label><label>Espacement<input name="controlsGap" type="number" min="0" max="30" step="1" value="${game.settings.get(MODULE_ID, "controlsGap")}"></label></div>
@@ -3498,6 +3667,7 @@ function showConfigPanelFR(initialProfileId = "", profileScrollTop = null, edito
             <div class="rp-config-actions"><button data-action="saveSensitivity">Enregistrer</button><button data-action="toggleMicro"><i class="fas fa-microphone"></i> ${state.stream ? "Couper" : "Activer"}</button></div>
           </section>
           <section class="rp-section rp-compact-card"><h3>Préchargement</h3>
+            <label class="rp-checkbox"><input name="restartSpeech" type="checkbox" ${game.settings.get(MODULE_ID,"restartSpeech") ? "checked" : ""}> ${L("Restart GIF/WebP when speech begins","Relancer les GIF/WebP au début de la parole")}</label>
             <label class="rp-checkbox"><input name="preloadPortraits" type="checkbox" ${game.settings.get(MODULE_ID, "preloadPortraits") ? "checked" : ""}> Précharger les portraits et expressions <small class="rp-field-hint">Charge et décode les images avant leur première activation.</small></label><div class="rp-preload-progress" data-rp-preload-progress></div>
             <div class="rp-config-actions"><button data-action="saveAppearance"><i class="fas fa-floppy-disk"></i> Enregistrer</button></div>
           </section>
@@ -3681,6 +3851,7 @@ function showConfigPanelFR(initialProfileId = "", profileScrollTop = null, edito
   fields.haloIntensity.addEventListener("input", () => { panel.querySelector("#rp-profile-halo-intensity-value").textContent = fields.haloIntensity.value; });
   fields.haloSize.addEventListener("input", () => { panel.querySelector("#rp-profile-halo-size-value").textContent = fields.haloSize.value; });
   bindTokenSelectionUI(panel);
+  watchImageSize(panel,L);
   bindAvatarExclusions(panel);
   for (const input of panel.querySelectorAll('[name="portraitSize"],[name="gmPortraitSize"],[name="portraitGap"],[name="layout"],[name="showGMPortrait"],[name="showPlayerPortraits"],[name="showGMName"],[name="showPlayerNames"],[name="controlsLayout"],[name="controlsSize"],[name="controlsGap"],[name="shortcutBarVisible"],[name="shortcutBarLayout"],[name="shortcutBarSize"],[name="shortcutBarGap"]')) input.addEventListener("input", () => previewAppearance(panel));
 
@@ -3820,7 +3991,7 @@ function showConfigPanelFR(initialProfileId = "", profileScrollTop = null, edito
           glowPulseColor: validHex(panel.querySelector('[name="glowPulseColor"]')?.value) ? panel.querySelector('[name="glowPulseColor"]').value.toLowerCase() : "#50beff",
           zoomEnabled: panel.querySelector('[name="zoomEnabled"]')?.checked ?? false, bounceEnabled: panel.querySelector('[name="bounceEnabled"]')?.checked ?? false, glowEnabled: panel.querySelector('[name="glowEnabled"]')?.checked ?? false, transitionEnabled: panel.querySelector('[name="transitionEnabled"]')?.checked ?? false,
           shakeEnabled: panel.querySelector('[name="shakeEnabled"]')?.checked ?? false, popEnabled: panel.querySelector('[name="popEnabled"]')?.checked ?? false, tiltEnabled: panel.querySelector('[name="tiltEnabled"]')?.checked ?? false, slideEnabled: panel.querySelector('[name="slideEnabled"]')?.checked ?? false, breathingEnabled: panel.querySelector('[name="breathingEnabled"]')?.checked ?? false, floatEnabled: panel.querySelector('[name="floatEnabled"]')?.checked ?? false, glowPulseEnabled: panel.querySelector('[name="glowPulseEnabled"]')?.checked ?? false,
-          ...Object.fromEntries(PROFILE_ANIMATION_KEYS.flatMap(a => [[`${a}Intensity`, clamp(panel.querySelector(`[name="${a}Intensity"]`)?.value ?? 50, 0, 100)], [`${a}Speed`, clamp(panel.querySelector(`[name="${a}Speed"]`)?.value ?? 100, 10, 1000)]]))
+          ...Object.fromEntries(PROFILE_ANIMATION_KEYS.flatMap(a => [[`${a}Intensity`, clamp(panel.querySelector(`[name="${a}Intensity"]`)?.value ?? 50, 0, 150)], [`${a}Speed`, clamp(panel.querySelector(`[name="${a}Speed"]`)?.value ?? 100, 5, 1500)]]))
         }
       };
       if (profile.parentProfileId) { profile.isNarrator = false; profile.favoriteSlot = 0; }
@@ -3989,6 +4160,7 @@ async function saveAppearance(panel) {
     showPlayerNames: panel.querySelector('[name="showPlayerNames"]')?.checked ?? true,
     portraitGap: clamp(panel.querySelector('[name="portraitGap"]').value, 0, 80),
     gmCrossfadeDuration: clamp(panel.querySelector('[name="gmCrossfadeDuration"]')?.value ?? 350, 100, 1500),
+    restartSpeech: panel.querySelector('[name="restartSpeech"]')?.checked ?? true,
     preloadPortraits: panel.querySelector('[name="preloadPortraits"]')?.checked ?? true,
     layout: panel.querySelector('[name="layout"]').value === "vertical" ? "vertical" : "horizontal",
     controlsLayout: panel.querySelector('[name="controlsLayout"]').value === "vertical" ? "vertical" : "horizontal",
@@ -4014,13 +4186,17 @@ function registerLifecycleHooks() {
     const shortcutMissing = game.settings.get(MODULE_ID, "shortcutBarVisible") && !document.getElementById("rp-shortcuts");
     if (!document.getElementById("rp-hud") || !document.getElementById("rp-controls") || shortcutMissing) rebuildUI();
     else applySavedPositions();
-    // Foundry v14 may finish rebuilding the interface after canvasReady.
+    // Foundry may finish rebuilding the interface after canvasReady.
     // Ensure the shortcut bar survives that final DOM pass.
     setTimeout(() => {
       if (game.settings.get(MODULE_ID, "shortcutBarVisible") && !document.getElementById("rp-shortcuts")) createShortcutBar();
     }, 1000);
   });
+  add("updateUser", (_user, changes) => {
+    if ("name" in changes || "role" in changes || "active" in changes) refreshPortraitVisibility();
+  });
   add("userConnected", (user, connected) => {
+    refreshPortraitVisibility(user, connected);
     if (!connected) {
       state.pendingPortraits.delete(user.id);
       state.users.delete(user.id);

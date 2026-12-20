@@ -17,22 +17,22 @@ export function electricField(x,y,distance,p,pixelSize){
   const bend=jagged(qx*3.1+epoch*7.3+i*13,qy*3.1+i*5.7);
   const fine=jagged(qx*8.3+i*17,qy*8.3+epoch*3.7);
   const offset=reach*(.035+i*.19+.20*bend+.07*fine);
-  const band=Math.abs(distance-offset),threshold=.76-Math.min(.42,p.density*.015);
+  const band=Math.abs(distance-offset),threshold=.61-Math.min(.42,p.density*.015);
   const gate=smoothstep(threshold,threshold+.12,noise(qx*.65+epoch*5.1+i*9,qy*.65+i*3.7));
   const pulse=Math.sin(Math.PI*phase)*gate;
   const line=Math.exp(-band*band/(width*width));
-  const haloWidth=width*(2+4*p.glow),halo=Math.exp(-band*band/(haloWidth*haloWidth));
-  core+=line*pulse*.32;energy+=(line+halo*p.glow*.3)*pulse*.32;
+  const haloWidth=width*(2+6*p.glow),halo=Math.exp(-band*band/(haloWidth*haloWidth));
+  core+=line*pulse*.65;energy+=(line+halo*p.glow*.3)*pulse*.65;
  }
  const arcs=p.arcs;
  for(let i=0;i<(arcs?.count||0);i++){
   const a=i*4,b=i*2,ax=arcs.segments[a],ay=arcs.segments[a+1],bx=arcs.segments[a+2],by=arcs.segments[a+3];
-  const width=arcs.styles[b+1]+.35*pixelSize,haloWidth=width*(2+4*p.glow),margin=haloWidth*3;
+  const width=arcs.styles[b+1]+.35*pixelSize,haloWidth=width*(2+6*p.glow),margin=haloWidth*3;
   if(x<Math.min(ax,bx)-margin||x>Math.max(ax,bx)+margin||y<Math.min(ay,by)-margin||y>Math.max(ay,by)+margin)continue;
   const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/Math.max(.001,dx*dx+dy*dy)));
   const d2=(x-ax-t*dx)**2+(y-ay-t*dy)**2,pulse=arcs.styles[b];
   const line=Math.exp(-d2/(width*width)),halo=Math.exp(-d2/(haloWidth*haloWidth));
-  core+=line*pulse;energy+=(line+halo*p.glow*.25)*pulse;
+  core+=line*pulse;energy+=(line+halo*p.glow*.66)*pulse;
  }
  return [Math.min(1,energy),Math.min(1,core)];
 }
@@ -54,23 +54,23 @@ vec4 electricAura(vec2 screen,vec2 mask){
   float bend=jagged(q*3.1+vec2(epoch*7.3+i*13.0,i*5.7));
   float fine=jagged(q*8.3+vec2(i*17.0,epoch*3.7));
   float offset=reach*(.035+i*.19+.20*bend+.07*fine);
-  float band=abs(distance-offset),threshold=.76-min(.42,uDensity*.015);
+  float band=abs(distance-offset),threshold=.61-min(.42,uDensity*.015);
   float gate=smoothstep(threshold,threshold+.12,noise(q*.65+vec2(epoch*5.1+i*9.0,i*3.7)));
   float pulse=sin(3.14159265359*phase)*gate;
   float line=exp(-band*band/(width*width));
-  float haloWidth=width*(2.0+4.0*uGlow),halo=exp(-band*band/(haloWidth*haloWidth));
-  core+=line*pulse*.32;energy+=(line+halo*uGlow*.3)*pulse*.32;
+  float haloWidth=width*(2.0+6.0*uGlow),halo=exp(-band*band/(haloWidth*haloWidth));
+  core+=line*pulse*.65;energy+=(line+halo*uGlow*.3)*pulse*.65;
  }
  for(int i=0;i<64;i++){
   if(i>=uArcCount)break;
   vec2 a=uArcs[i].xy,b=uArcs[i].zw;
-  float width=uArcStyles[i].y+.35*max(uOutput.x/uRaster.x,uOutput.y/uRaster.y),haloWidth=width*(2.0+4.0*uGlow);
+  float width=uArcStyles[i].y+.35*max(uOutput.x/uRaster.x,uOutput.y/uRaster.y),haloWidth=width*(2.0+6.0*uGlow);
   vec2 lo=min(a,b)-haloWidth*3.0,hi=max(a,b)+haloWidth*3.0;
   if(any(lessThan(screen,lo))||any(greaterThan(screen,hi)))continue;
   vec2 delta=b-a;float t=clamp(dot(screen-a,delta)/max(.001,dot(delta,delta)),0.0,1.0);
   vec2 offset=screen-a-t*delta;float d2=dot(offset,offset),pulse=uArcStyles[i].x;
   float line=exp(-d2/(width*width)),halo=exp(-d2/(haloWidth*haloWidth));
-  core+=line*pulse;energy+=(line+halo*uGlow*.25)*pulse;
+  core+=line*pulse;energy+=(line+halo*uGlow*.66)*pulse;
  }
  core=min(1.0,core);energy=min(1.0,energy);
  float alpha=min(.95,energy*uOpacity)*(1.0-mask.x);

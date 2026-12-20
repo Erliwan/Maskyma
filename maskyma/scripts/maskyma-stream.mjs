@@ -13,6 +13,7 @@ const state = {
   obsRetryAt: 0, obsDelay: 0,
   streamDeckRetryAt: 0, streamDeckDelay: 0,
   deckNeedsSnapshot: false,
+  deckReceipt: null, nextDeckCheck: 0,
   savingSettings: false,
   closed: false,
   obsTimer: null,
@@ -254,6 +255,49 @@ function profileSummary(profile) {
   };
 }
 
+// The desktop bridge cannot use the Foundry session or decode large assets.
+// Send labels and active ID immediately, then refresh with small browser thumbnails.
+const deckIcons = new Map();
+let deckQueue = [], iconWorkers = 0;
+async function loadDeckIcons() {
+  iconWorkers++;
+  try {
+    while (deckQueue.length && !state.closed) {
+      const url = deckQueue.shift();
+      if (deckIcons.has(url)) continue;
+      deckIcons.set(url, "");
+      try {
+        const image = new Image();
+        image.crossOrigin = "anonymous";
+        image.src = url;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 96;
+        const scale = 96 / Math.max(image.naturalWidth, image.naturalHeight);
+        const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+        canvas.getContext("2d").drawImage(image, (96-w)/2, (96-h)/2, w, h);
+        // Prefer transparent PNG. Bound detailed portraits with a JPEG fallback.
+        let icon = canvas.toDataURL("image/png");
+        if (icon.length > 16384) icon = canvas.toDataURL("image/jpeg", .85);
+        if (icon.length <= 16384) {
+          deckIcons.set(url, icon);
+          schedulePush();
+        }
+      } catch { /* Leave imageUrl available for the native bridge. */ }
+      if (deckIcons.size > 256) deckIcons.delete(deckIcons.keys().next().value);
+    }
+  } finally { iconWorkers--; }
+}
+function deckExpressions(context) {
+  if (!context) return null;
+  const expressions = context.expressions.slice(0,100).map(profileSummary);
+  for (const profile of expressions) {
+    const icon = deckIcons.get(profile.imageUrl);
+    if (icon) profile.icon = icon;
+  }
+  return {characterId:context.characterId, revision:context.revision, activeId:context.activeId, expressions};
+}
+
 function buildStreamDeckSnapshot() {
   const api = core();
   const profiles = api?.getProfiles?.() || [];
@@ -267,14 +311,14 @@ function buildStreamDeckSnapshot() {
       favorites[slot - 1] ??= profile;
     }
   }
-  return {
+  const snapshot = {
     protocol: 2,
     moduleVersion: game.modules.get(CORE_ID)?.version || "unknown",
     foundryVersion: game.version,
     userId: game.user.id,
     userName: game.user.name,
     isGM: Boolean(game.user.isGM),
-    expressionContext: (() => { const c = api?.getExpressionContext?.(); return c ? {characterId:c.characterId,revision:c.revision,expressions:c.expressions.map(profileSummary)} : null; })(),
+    expressionContext: deckExpressions(api?.getExpressionContext?.()),
     activeProfile: profileSummary(active),
     shortcutPage: Number(api?.getCurrentShortcutPage?.() || 1),
     shortcuts: shortcuts.map((p, i) => ({ slot: i + 1, profile: profileSummary(p) })),
@@ -284,6 +328,16 @@ function buildStreamDeckSnapshot() {
     temporaryAvatarActive: Boolean(api?.isTemporaryAvatarActive?.()),
     timestamp: Date.now()
   };
+  // Respect the plugin's 2 MiB request limit, including non-ASCII names.
+  let budget = 2*1024*1024 - new Blob([JSON.stringify(snapshot)]).size;
+  for (const p of [...(snapshot.expressionContext?.expressions || [])].reverse()) {
+    if (budget >= 0) break;
+    if (p.icon) { budget += p.icon.length; delete p.icon; }
+  }
+  deckQueue = (snapshot.expressionContext?.expressions || []).map(p=>p.imageUrl)
+    .filter(url=>/^https?:/i.test(url) && !deckIcons.has(url));
+  while (deckQueue.length && iconWorkers < 3) void loadDeckIcons();
+  return snapshot;
 }
 
 async function streamDeckFetch(path, options = {}) {
@@ -297,23 +351,40 @@ async function streamDeckFetch(path, options = {}) {
   });
 }
 
+function expressionKey(context) {
+  return JSON.stringify([context?.characterId, context?.revision, context?.activeId,
+    context?.expressions.slice(0,100).map(p=>p.id)]);
+}
+
+function notifyDeckStatus() {
+  globalThis.document?.getElementById("rp-config")?.dispatchEvent(new Event("maskyma-deck-status"));
+}
+
 async function pushStreamDeckState() {
   if (Date.now() < state.streamDeckRetryAt) return false;
   if (!game.ready || !game.settings.get(MODULE_ID, "streamDeckEnabled")) return false;
   if (state.pushing) { state.pushPending = true; return false; }
+  const generation = state.generation;
   state.pushing = true;
+  state.nextDeckCheck = Date.now()+2000;
   try {
-    const response = await streamDeckFetch("/foundry/state", { method: "POST", body: JSON.stringify(buildStreamDeckSnapshot()) });
+    const snapshot = buildStreamDeckSnapshot();
+    const response = await streamDeckFetch("/foundry/state", { method: "POST", body: JSON.stringify(snapshot) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json().catch(() => ({}));
+    if (generation !== state.generation) return false;
+    const context = snapshot.expressionContext;
+    state.deckReceipt = {key:expressionKey(context), icons:context?.expressions.filter(p=>p.icon).length || 0};
     state.streamDeckConnected = data.streamDeckConnected !== false;
     state.lastStreamDeckSeen = Date.now();
     return true;
   } catch (err) {
-    state.streamDeckConnected = false;
+    if (generation !== state.generation) return false;
+    state.deckReceipt = null;
+    if (game.user.isGM || state.deckNeedsSnapshot) state.streamDeckConnected = false;
     state.lastError = err?.message || String(err);
     return false;
-  } finally { state.pushing = false; if (state.pushPending) { state.pushPending=false; queueMicrotask(() => void pushStreamDeckState()); } }
+  } finally { state.pushing = false; notifyDeckStatus(); if (state.pushPending) { state.pushPending=false; queueMicrotask(() => void pushStreamDeckState()); } }
 }
 
 async function executeCommand(command = {}) {
@@ -346,14 +417,25 @@ async function pollStreamDeck() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json().catch(() => ({}));
     if (generation !== state.generation) return;
-    if (state.deckNeedsSnapshot) {
+    if (state.deckNeedsSnapshot || (!state.streamDeckConnected && data.streamDeckConnected === true)) {
       state.deckNeedsSnapshot = false;
       void pushStreamDeckState();
     }
+    // Recover a missed selection event or a failed state POST even if polling works.
+    if (!game.user.isGM && !state.pushing && !state.pushQueued && Date.now() >= state.nextDeckCheck) {
+      state.nextDeckCheck = Date.now()+2000;
+      if (expressionKey(core()?.getExpressionContext?.()) !== state.deckReceipt?.key) void pushStreamDeckState();
+    }
     // A restarted bridge has a fresh sequence. Never jump past a partial batch.
     const latest = data.latestSeq;
-    if (Number.isSafeInteger(latest) && latest >= 0 && latest < state.commandSeq) state.commandSeq = 0;
-    state.streamDeckConnected = data.streamDeckConnected !== false;
+    if (Number.isSafeInteger(latest) && latest >= 0 && latest < state.commandSeq) {
+      state.commandSeq = 0;
+      schedulePush();
+    }
+    const connected = data.streamDeckConnected !== false;
+    const changed = connected !== state.streamDeckConnected;
+    state.streamDeckConnected = connected;
+    if (changed) notifyDeckStatus();
     state.lastStreamDeckSeen = Date.now();
     for (const item of Array.isArray(data.commands) ? data.commands.slice(0, 100) : []) {
       if (generation !== state.generation) return;
@@ -361,11 +443,15 @@ async function pollStreamDeck() {
       if (!Number.isSafeInteger(seq) || seq <= state.commandSeq) continue;
       // Mark each command as consumed before execution to prevent replay on failure.
       state.commandSeq = seq;
-      await executeCommand(item.command || {});
+      const result = await executeCommand(item.command || {});
+      if (item.command?.type === "activateExpression" && !result) schedulePush();
     }
   } catch (err) {
     if (generation !== state.generation) return;
-    state.streamDeckConnected = false;
+    if (state.streamDeckConnected) {
+      state.streamDeckConnected = false;
+      notifyDeckStatus();
+    }
     state.lastError = err?.message || String(err);
   } finally {
     state.streamDeckPolling = false;
@@ -403,6 +489,7 @@ function stopAll() {
   state.obsRetryAt = state.obsDelay = 0;
   state.streamDeckRetryAt = state.streamDeckDelay = 0;
   state.deckNeedsSnapshot = false;
+  state.deckReceipt = null;
   clearInterval(state.obsTimer); clearInterval(state.streamDeckTimer);
   if (state.pushTimer) clearTimeout(state.pushTimer);
   state.obsTimer = state.streamDeckTimer = state.pushTimer = null;
@@ -422,6 +509,18 @@ function exposeApi() {
     restart,
     testOBS: pushObsState,
     testStreamDeck: pushStreamDeckState,
+    deckFeedback(context) {
+      if (!game.settings.get(MODULE_ID,"streamDeckEnabled")) return tr("désactivé","disabled");
+      if (!tokenValid(getStreamDeckToken())) return tr("clé à configurer dans Système","set key in System");
+      if (!state.streamDeckConnected || !state.deckReceipt) return tr("connexion à vérifier dans Système","check connection in System");
+      if (state.deckReceipt?.key !== expressionKey(context)) return tr("en attente","pending");
+      return tr("miniatures envoyées au plugin","thumbnails sent to plugin") +
+        " " + state.deckReceipt.icons + "/" + Math.min(100,context.expressions.length);
+    },
+    resyncDeck() {
+      for (const [url,icon] of deckIcons) if (!icon) deckIcons.delete(url);
+      return pushStreamDeckState();
+    },
     getStatus: () => clone({
       obsConnected: state.obsConnected,
       streamDeckConnected: state.streamDeckConnected,

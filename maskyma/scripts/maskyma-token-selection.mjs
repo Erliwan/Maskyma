@@ -1,5 +1,5 @@
 // Actor flags survive scene changes and new token drops. Profile IDs belong to
-// the GM's personal library, so each GM has an independent association.
+// each user's personal library, so each user has an independent association.
 export const TOKEN_PROFILE_FLAG = 'tokenPortraitProfiles';
 export function sourceActor(token, actors) {
   const doc = token?.document ?? token;
@@ -40,6 +40,8 @@ export function createTokenSelection({ game, canvas, hooks, moduleId, profiles, 
     const name = normalize(actor.name);
     const matches = profiles().filter(p => !p.parentProfileId && name &&
       [p.profileName,p.displayName].some(label => normalize(label) === name));
+    // An unrelated owned token must not erase the displayed portrait's keys.
+    if (!matches.length) return active;
     return matches.length === 1 ? matches[0] : null;
   }
   function schedule() {
@@ -72,8 +74,9 @@ export function createTokenSelection({ game, canvas, hooks, moduleId, profiles, 
     if (!actor || (profileId && !profiles().some(p => p.id === profileId))) return false;
     if (profileId) await actor.update({[`flags.${moduleId}.${TOKEN_PROFILE_FLAG}.${game.user.id}`]: profileId});
     else await actor.update({[`flags.${moduleId}.${TOKEN_PROFILE_FLAG}.-=${game.user.id}`]: null});
+    const saved = actor.getFlag(moduleId, TOKEN_PROFILE_FLAG)?.[game.user.id];
     schedule();
-    return true;
+    return (saved || "") === (profileId || "");
   }
   hooks.on('controlToken', schedule);
   hooks.on('canvasReady', schedule);

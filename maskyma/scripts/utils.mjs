@@ -1,8 +1,9 @@
+import { escapeMarkup } from "./maskyma-compatibility.mjs";
 // Maskyma Core stateless utilities — Phase 2 safe extraction 1
 
 function uid() { return foundry.utils.randomID?.() ?? crypto.randomUUID(); }
 
-function esc(value = "") { return foundry.utils.escapeHTML(String(value)); }
+function esc(value = "") { return escapeMarkup(value); }
 
 function clamp(value, min, max) { const n = Number(value); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min; }
 
