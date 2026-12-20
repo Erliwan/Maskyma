@@ -172,7 +172,7 @@ Hooks.once("init", () => {
   const api = {
     // Profiles
     activateProfile: (profileId) => activateProfile(profileId, { notify: false }),
-    getExpressionContext, replayAppearance,
+    getExpressionContext,
     activateExpression,
     activateNarrator: () => activateNarrator({ notify: false }),
     activateFavorite: (slot) => activateFavorite(slot, { notify: false }),
@@ -307,7 +307,6 @@ function registerKeybindings() {
   // Checking game.user.isGM here is unreliable because user data may not yet be ready during init.
   register("hoveredToken", L("Use hovered token as temporary avatar", "Utiliser le token survolé comme avatar temporaire"), () => useHoveredToken({ notify: false }), true);
 
-  register("replayAppearance", L("Replay appearance","Rejouer l’apparition"), replayAppearance);
   register("resetHudPositions", L("Reset HUD positions", "Réinitialiser les positions du HUD"), resetHudPositions);
   register("toggleMicrophone", L("Toggle microphone", "Activer / couper le microphone"), () => toggleMicrophone({ silent: true }));
   register("enableMicrophone", L("Enable microphone", "Activer le microphone"), () => enableMicrophone({ silent: true }));
@@ -1358,7 +1357,6 @@ function applyCardMotion(container) {
   for (const card of container.querySelectorAll(".rp-card[data-user-id]")) {
     const user=state.users.get(card.dataset.userId);
     card.dataset.profile=user?.profileId || "";
-    card.dataset.character=user?.characterId || "";
     if (card.classList.contains("rp-player-card")) card.addEventListener("dblclick",openPlayerSheet);
     if(user?.isSpeaking) {
       card.classList.remove("rp-speaking");
@@ -1543,10 +1541,6 @@ function setupPortraitReordering(list) {
   });
 }
 
-
-function replayAppearance() {
-  document.dispatchEvent(new Event("maskyma:replay"));
-}
 
 function openPlayerSheet(event) {
   if (event.target.closest("button") || game.settings.get(MODULE_ID,"placementMode")) return;
@@ -1752,7 +1746,6 @@ function createControlsEN() {
   controls.innerHTML = `
     <button type="button" data-action="profiles" data-rp-tooltip="Quickly choose one of my profiles"><i class="fas fa-masks-theater"></i></button>
     <button type="button" data-action="config" data-rp-tooltip="Configure my portraits and HUD"><i class="fas fa-user-gear"></i></button>
-    <button type="button" data-action="replay" data-rp-tooltip="${L("Replay appearance","Rejouer l’apparition")}"><i class="fas fa-wand-magic-sparkles"></i></button>
     <button type="button" data-action="toggle" data-rp-tooltip="Toggle microphone detection"><i class="fas fa-microphone-slash"></i></button>
     <button type="button" data-action="placement" class="${placementMode ? "active rp-placement-active" : ""}" data-rp-tooltip="${placementMode ? "Lock HUD position" : "Enable HUD placement mode"}"><i class="fas ${placementMode ? "fa-lock-open" : "fa-lock"}"></i></button>
     ${placementMode ? '<button type="button" class="rp-drag-handle rp-controls-drag" data-rp-tooltip="Move Maskyma bar"><i class="fas fa-grip-vertical"></i></button>' : ''}
@@ -1763,7 +1756,6 @@ function createControlsEN() {
     const action = button?.dataset.action;
     if (!action || button.disabled) return;
     if (action === "placement") await togglePlacementMode();
-    else if (action === "replay") replayAppearance();
     else if (action === "toggle") await toggleMicrophone();
     else if (action === "config") showConfigPanel();
     else if (action === "profiles") toggleProfilesMenu();
@@ -1790,7 +1782,6 @@ function createControlsFR() {
   controls.innerHTML = `
     <button type="button" data-action="profiles" data-rp-tooltip="Choisir rapidement un de mes profils"><i class="fas fa-masks-theater"></i></button>
     <button type="button" data-action="config" data-rp-tooltip="Configurer mes portraits et mon HUD"><i class="fas fa-user-gear"></i></button>
-    <button type="button" data-action="replay" data-rp-tooltip="${L("Replay appearance","Rejouer l’apparition")}"><i class="fas fa-wand-magic-sparkles"></i></button>
     <button type="button" data-action="toggle" data-rp-tooltip="Activer ou couper la détection du microphone"><i class="fas fa-microphone-slash"></i></button>
     <button type="button" data-action="placement" class="${placementMode ? "active rp-placement-active" : ""}" data-rp-tooltip="${placementMode ? "Verrouiller la position du HUD" : "Activer le mode placement du HUD"}"><i class="fas ${placementMode ? "fa-lock-open" : "fa-lock"}"></i></button>
     ${placementMode ? '<button type="button" class="rp-drag-handle rp-controls-drag" data-rp-tooltip="Déplacer la barre Maskyma"><i class="fas fa-grip-vertical"></i></button>' : ''}
@@ -1801,7 +1792,6 @@ function createControlsFR() {
     const action = button?.dataset.action;
     if (!action || button.disabled) return;
     if (action === "placement") await togglePlacementMode();
-    else if (action === "replay") replayAppearance();
     else if (action === "toggle") await toggleMicrophone();
     else if (action === "config") showConfigPanel();
     else if (action === "profiles") toggleProfilesMenu();

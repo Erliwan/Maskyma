@@ -1,4 +1,4 @@
-import {createTriggers,triggerSettings,styleTrigger} from './maskyma-triggers.mjs';
+import {createBoost,normalizeActivation} from './maskyma-triggers.mjs';
 import {draftLayers} from './maskyma-live-draft.mjs';
 import {createAnimationSync,normalizeSyncGroup} from './maskyma-animation-sync.mjs';
 import {drawExpressionEmotes,normalizeEmote} from './maskyma-emotes.mjs';
@@ -17,12 +17,7 @@ const VALID=new Set(['expression-emotes','melody','embers','flames-border','fire
 const hex=x=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,Number(x)||a));
 const instances=new Map();
-const timeline=createTriggers();
-let replay=false, pendingToken='';
-document.addEventListener('maskyma:replay',()=>{replay=true;});
-Hooks.on('controlToken',(token,controlled)=>{
- pendingToken=controlled ? game.actors.get(token.document?.actorId)?.getFlag(MODULE,'tokenPortraitProfiles')?.[game.user.id] || '' : '';
-});
+const boost=createBoost();
 const speechOpacity=new WeakMap();
 const synchronization=new WeakMap();
 const speechParticles=new WeakMap();
@@ -41,9 +36,9 @@ function readLayers(){
  // Dimensions depend only on the normalized layers, never on the speech clock.
  layout=null;
  layers=raw.slice(0,20).filter(x=>VALID.has(x?.type)).map(x=>({
-  ...normalizeEmote(x),syncGroup:normalizeSyncGroup(x.syncGroup),id:x.id,type:x.type,plane:x.plane==='front'?'front':'back',enabled:x.enabled!==false,density:clamp(x.density,1,10),
+  ...normalizeEmote(x),syncGroup:normalizeSyncGroup(x.syncGroup),id:x.id,type:x.type,plane:x.plane==='front'?'front':'back',density:clamp(x.density,1,10),
   speed:clamp(x.speed,1,x.type==='expression-emotes'?100:10),densityPercent:clamp(x.densityPercent??100,25,isPortraitEffect(x.type)?FLAME_LIMITS.densityPercent:500),speedPercent:clamp(x.speedPercent??100,25,isPortraitEffect(x.type)?FLAME_LIMITS.speedPercent:300),noteSize:clamp(x.noteSize??100,50,200),
-  trigger:triggerSettings(x.trigger),activation:['always','only','voice','entry'].includes(x.activation)?x.activation:'always',
+  ...normalizeActivation(x),
   offsetX:Math.max(-360,Math.min(360,Number(x.offsetX)||0)),
   offsetY:Math.max(-200,Math.min(200,Number(x.offsetY)||0)),color:hex(x.color)?x.color:x.type==='broken-mirror'?'#b9dfff':x.type==='fire-aura'?'#ff6b16':x.type==='genie-mirage'?'#62d6d0':x.type==='fireflies'?'#d7f580':x.type==='living-frost'?'#b5e9ff':x.type==='magic-wave'?'#e9b95b':x.type==='shadows'?'#211a2c':'#74c9ee',
   colors:Array.isArray(x.colors)?x.colors.filter(hex).slice(0,6):null,
@@ -95,11 +90,6 @@ function setCanvasOffset(canvas,name,pixels){
  const value=pixels+'px';
  if(canvas.style.getPropertyValue(name)!==value)canvas.style.setProperty(name,value);
 }
-function canvasTokenMatches(root){
- const selected=globalThis.canvas?.tokens?.controlled;
- if(selected?.length!==1)return false;
- return game.actors.get(selected[0].document?.actorId)?.getFlag(MODULE,'tokenPortraitProfiles')?.[game.user.id]===root;
-}
 function frame(now){
  if(destroyed)return;
  raf=requestAnimationFrame(frame);
@@ -114,11 +104,7 @@ function frame(now){
   const box=card.getBoundingClientRect();
   if(box.width<1||box.height<1)continue;
   const speaking=card.classList.contains('rp-speaking');
-  const root=card.dataset.character || lastProfile;
-  const linked=pendingToken===root && canvasTokenMatches(root);
-  timeline.begin(now/1000,root,lastProfile,speaking,replay,linked);
-  replay=false;
-  if(linked)pendingToken='';
+  boost.begin(now/1000,lastProfile,speaking);
   if(layers.some(layer=>layer.enabled&&isPortraitEffect(layer.type))){
    preparePortraitMask(card.querySelector('.rp-image-idle'));
    preparePortraitMask(card.querySelector('.rp-image-speaking'));
@@ -160,15 +146,12 @@ function frame(now){
    const isSpeechMelody=['melody','embers'].includes(layer.type)&&mode==='only';
    // The speech-only emitter is not hidden on Idle: existing notes finish naturally.
    if(alpha<.01&&!isSpeechMelody)continue;
-   const effect=timeline.sample(layer,synced.time);
-   if(!effect || !effect.alpha)continue;
-   synced.time=effect.time;
    const targetCtx=layer.plane==='front'?frontCtx:ctx;
    if(!targetCtx)continue;
    targetCtx.save();
    targetCtx.globalAlpha=isSpeechMelody?1:alpha;
    targetCtx.translate(side+(layer.offsetX||0),top+(layer.offsetY||0));
-   styleTrigger(targetCtx,effect);
+   synced.time=boost.apply(targetCtx,layer,synced.time);
    let hasParticles=true;
    if(isSpeechMelody){
     let states=speechParticles.get(card);

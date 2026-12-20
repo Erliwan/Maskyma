@@ -1,4 +1,4 @@
-import {createTriggers,triggerSettings,styleTrigger,triggerEditor} from './maskyma-triggers.mjs';
+import {createBoost,normalizeActivation,boostEditor} from './maskyma-triggers.mjs';
 import {setDraftLayers,clearDraftLayers} from './maskyma-live-draft.mjs';
 import {warmAnimationBanners} from './maskyma-banner-assets.mjs';
 import {createAnimationSync,normalizeSyncGroup} from './maskyma-animation-sync.mjs';
@@ -23,11 +23,11 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number(v)||min));
 function normalizeLayers(raw){
  if(!Array.isArray(raw))return [];
  return raw.slice(0,MAX_LAYERS).filter(x=>x&&ALLOWED_TYPES.has(x.type)).map((x,i)=>({
-  ...normalizeEmote(x),syncGroup:normalizeSyncGroup(x.syncGroup),id:i+1,type:x.type,plane:x.plane==='front'?'front':'back',enabled:x.enabled!==false,
+  ...normalizeEmote(x),syncGroup:normalizeSyncGroup(x.syncGroup),id:i+1,type:x.type,plane:x.plane==='front'?'front':'back',
   density:clamp(x.density,1,10),speed:clamp(x.speed,1,x.type==='expression-emotes'?100:10),
   densityPercent:clamp(x.densityPercent??100,25,isPortraitEffect(x.type)?FLAME_LIMITS.densityPercent:500),speedPercent:clamp(x.speedPercent??100,25,isPortraitEffect(x.type)?FLAME_LIMITS.speedPercent:300),
   noteSize:clamp(x.noteSize??100,50,200),
-  trigger:triggerSettings(x.trigger),activation:['always','only','voice','entry'].includes(x.activation)?x.activation:'always',
+  ...normalizeActivation(x),
   offsetX:Math.round(Math.max(-360,Math.min(360,Number(x.offsetX)||0))),
   offsetY:Math.round(Math.max(-200,Math.min(200,Number(x.offsetY)||0))),
   extensionTop:Math.round(Math.max(0,Math.min(isPortraitEffect(x.type)?800:400,Number(x.extensionTop??200)))),
@@ -106,7 +106,7 @@ function organize(panel){
  <label class="rp-firefly-setting">${T('Taille des lucioles','Firefly size')} <input class="rp-background-layer-firefly-size" type="range" min="0" max="400" step="1" value="100"><output class="rp-firefly-size-value">100 %</output></label>
  <label class="rp-frost-setting">${T('Taille des flocons','Snowflake size')} <input class="rp-background-layer-frost-size" type="range" min="0" max="400" step="1" value="100"><output class="rp-frost-size-value">100 %</output></label>
  <label class="rp-wave-setting">${T('Intensité de l’aura','Aura intensity')} <input class="rp-background-layer-wave-aura" type="range" min="0" max="100" step="1" value="65"><output class="rp-wave-aura-value">65 %</output></label>
- <label>${T('Activation','Activation')} <select class="rp-background-layer-activation"><option value="always">${T('Continue','Always')}</option><option value="only">${T('Parole uniquement','Speech only')}</option><option value="voice">${T('Booster pendant la parole','Boost during speech')}</option><option value="entry">${T('Apparition','Appearance')}</option></select></label>
+ <label>${T('Activation','Activation')} <select class="rp-background-layer-activation"><option value="always">${T('Continue','Always')}</option><option value="only">${T('Parole uniquement','Speech only')}</option><option value="voice">${T('Booster pendant la parole','Boost during speech')}</option></select></label>
  <label>${T('Décalage X','X offset')} <input class="rp-background-layer-offset-x" type="number" min="-360" max="360" step="1" value="0"></label>
  <label>${T('Décalage Y','Y offset')} <input class="rp-background-layer-offset-y" type="number" min="-200" max="200" step="1" value="0"></label>
  <label>${T('Couleur','Color')} <input class="rp-background-layer-color" type="color" value="#74c9ee"></label>
@@ -261,10 +261,8 @@ function organize(panel){
  const previewDock=createBackgroundPreviewDock(panel,wrapper,wrapper.querySelector('.rp-background-preview-stage'),T,editor);
  const portraitEffects=createPortraitPreviewEffects(panel,profileImage);
  panel.addEventListener('maskyma:preview-effect',event=>{portraitEffects.focus(event.detail.effect);previewDock.setOpen(true);});
- const timeline=createTriggers();
- let replayId=null;
- const replay=()=>{replayId=active;previewDock.setOpen(true);};
- const showTriggers=triggerEditor(editor,T,()=>items.find(x=>x.id===active),markDirty,replay);
+ const boost=createBoost();
+ const showBoost=boostEditor(editor,T,()=>items.find(x=>x.id===active),markDirty);
  const animationSync=createAnimationSync();const speechFades=new Map();let previousTime=0;
  let raf=0,disposed=false;
  const loop=now=>{
@@ -285,21 +283,18 @@ function organize(panel){
    frontCtx.clearRect(0,0,w,h);
    contourStatus.hidden=true;
    animationSync.begin(items,t);
-   timeline.begin(t,loadedId,loadedId,speaking);
+   boost.begin(t,loadedId,speaking);
    const erosionImages=new Set();
    for(const plane of ['back','front']){
     const target=plane==='front'?frontCtx:ctx;
     for(const originalLayer of [...items].reverse()){
      const synced=animationSync.sample(originalLayer,speaking),layer=synced.layer;
      if(layer.enabled===false||(layer.plane||'back')!==plane)continue;
-     const effect=timeline.sample(layer,synced.time,replayId===layer.id);
-     if(!effect || !effect.alpha)continue;
-     synced.time=effect.time;
      const goal=layer.activation==='only'&&!speaking?0:1;
      const prior=speechFades.get(layer.id)??goal;
      const opacity=layer.type==='expression-emotes'&&layer.activation==='only'&&!speaking?0:synced.opacity??(isPortraitEffect(layer.type)&&layer.activation==='only'?flameSpeechOpacity(prior,speaking,elapsed):prior+(goal-prior)*(1-Math.exp(-elapsed/400)));speechFades.set(layer.id,opacity);
      target.save();target.globalAlpha=opacity;target.translate(side+(layer.offsetX||0),top+(layer.offsetY||0));
-     styleTrigger(target,effect);
+     synced.time=boost.apply(target,layer,synced.time);
      if(layer.type==='embers')drawEmbers(target,synced.time,layer,false);
      else if(isPortraitEffect(layer.type)){
        const report=(layer.type==='expression-emotes'?drawExpressionEmotes:layer.type==='broken-mirror'?drawBrokenMirror:layer.type==='fire-aura'?drawFireAuraHD:layer.type==='genie-mirage'?drawGenieMirageHD:layer.type==='fireflies'?drawFirefliesHD:layer.type==='living-frost'?drawLivingFrostHD:layer.type==='disintegration'?drawDisintegrationHD:layer.type==='magic-wave'?drawMagicWaveHD:layer.type==='shadows'?drawLivingShadowHD:layer.type==='lightning'?drawElectricAuraHD:drawSpectralBorderHD)(target,synced.time,{...layer,_erosionImages:erosionImages},profileImage,false);
@@ -310,7 +305,6 @@ function organize(panel){
      target.restore();
     }
    }
-   replayId=null;
    finishPortraitErosionFrame(panel,erosionImages);
    if(profileImage.hidden){
     ctx.fillStyle='#111725';ctx.strokeStyle='#d5b87d';ctx.lineWidth=2;
@@ -383,7 +377,7 @@ function organize(panel){
   editor.querySelector('.rp-background-layer-speed').value=item.speed;
   editor.querySelector('.rp-background-layer-note-size').value=item.noteSize??100;
   editor.querySelector('.rp-background-note-size-value').textContent=`${item.noteSize??100} %`;
-  showTriggers(item);
+  showBoost(item);
   editor.querySelector('.rp-background-layer-activation').value=item.activation||'always';
   editor.querySelector('.rp-background-layer-note-size').closest('label').hidden=item.type!=='melody';
   editor.querySelector('.rp-background-layer-color').value=item.color;
@@ -470,7 +464,7 @@ function organize(panel){
  editor.querySelector('.rp-background-layer-ending').addEventListener('change',e=>{const item=items.find(x=>x.id===active);if(item){item.ending=e.target.value;melody.maskymaSetConfig?.(item);markDirty();}});
  editor.querySelector('.rp-background-layer-fade-start').addEventListener('input',e=>{const item=items.find(x=>x.id===active);if(item){item.fadeStart=Number(e.target.value);editor.querySelector('.rp-background-fade-start-value').textContent=`${item.fadeStart} %`;melody.maskymaSetConfig?.(item);markDirty();}});
  editor.querySelector('.rp-background-layer-activation').addEventListener('change',e=>{
-  const item=items.find(x=>x.id===active);if(item){item.activation=e.target.value;showTriggers(item);if(item.activation==="entry")replay();melody.maskymaSetConfig?.(item);markDirty();}
+  const item=items.find(x=>x.id===active);if(item){item.activation=e.target.value;showBoost(item);melody.maskymaSetConfig?.(item);markDirty();}
  });
  editor.querySelector('.rp-background-layer-ember-palette').addEventListener('change',e=>{const item=items.find(x=>x.id===active);if(!item)return;item.emberPalette=e.target.value;editor.querySelector('.rp-background-ember-colors').hidden=item.emberPalette==='natural';markDirty();});
  editor.querySelector('.rp-background-ember-colors').addEventListener('change',event=>{const item=items.find(x=>x.id===active);if(!item)return;const checked=[...editor.querySelectorAll('.rp-background-ember-colors input:checked')].map(x=>x.value);if(!checked.length){event.target.checked=true;return;}item.colors=checked;markDirty();});

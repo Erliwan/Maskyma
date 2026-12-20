@@ -160,9 +160,4 @@
 }
 #rp-config .rp-background-settings-resize:is(:hover,:focus-visible) {color:var(--mt-highlight,#ffce72)!important}
 
-#rp-config .rp-trigger-options:not([hidden]) {
- display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:8px;grid-column:1/-1;
-}
-#rp-config .rp-trigger-options label:not([hidden]) {display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;}
-#rp-config .rp-trigger-options input[type=number] {width:75px;}
-#rp-config .rp-trigger-options [hidden],#rp-config .rp-trigger-options[hidden] {display:none!important;}
+#rp-config .rp-boost-power[hidden] {display:none!important;}

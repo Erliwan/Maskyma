@@ -34,7 +34,7 @@ La compatibilité déclarée dans le manifeste indique les versions ciblées. Le
 ## Downloads
 
 - [Maskyma V1.3.5 Universal · Foundry VTT 12–14](https://github.com/Erliwan/Maskyma/raw/refs/heads/main/maskyma/releases/Maskyma-Foundry-v1.3.5-universal.zip)
-  - SHA-256 `383315ceb67449fe26974a654e7c9ac607029f53bded950fd792ee336f94884a`
+  - SHA-256 `f0fb7ddb4d37064c52372e60ac28a490566ec2fab2468c96baf5aeaef3dd6f35`
 
 - [Previous version 1.3.4](https://github.com/Erliwan/Maskyma/releases/tag/foundry/v1.3.4) · [Download ZIP](releases/Maskyma-Foundry-v1.3.4.zip)
   - SHA-256 `90322992476c80c591563f5f38e17fe17bc5b0cd4d1669ea96348f05da9651d3`
